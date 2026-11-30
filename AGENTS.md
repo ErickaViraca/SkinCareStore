@@ -29,7 +29,7 @@ Obligatorio en cada cambio:
 
 | Ambiente | Rama | Dirección | Base (Neon) | Fotos (R2) |
 |---|---|---|---|---|
-| Producción | `main` | `soleil-admin-panel.vercel.app` | rama `production` | `soleil-fotos` |
+| Producción | `main` | `soleil-admin-panel.vercel.app` | rama `production` | `soleil-images` |
 | Pruebas | `develop` | `soleil-admin-pruebas.vercel.app` | rama `desarrollo` | `soleil-fotos-pruebas` |
 
 Una vez que haya ventas reales, **ningún dato viaja de Pruebas a Producción**: solo código, por PR. En sentido contrario (Producción → Pruebas) sí, para ensayar con datos reales.
