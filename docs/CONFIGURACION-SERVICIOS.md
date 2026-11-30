@@ -50,7 +50,7 @@ Los nombres van en español (como aparecen con la consola en español) y, entre 
 ## 3. Cloudflare R2 (fotos y facturas)
 
 1. Entra a [dash.cloudflare.com](https://dash.cloudflare.com) → **R2 Object Storage**.
-2. **Create bucket** `soleil-fotos`. Ubicación: automática.
+2. **Create bucket** `soleil-images`. Ubicación: automática.
    - **Settings → Public access:** activa por ahora el subdominio **r2.dev** (sirve para probar). Cuando tengas el dominio, se conecta uno propio, por ejemplo `fotos.<dominio>`, como en Xiaomi.
    - **Settings → CORS policy:** pega esto, que permite subir fotos desde el panel:
      ```json
@@ -67,9 +67,9 @@ Los nombres van en español (como aparecen con la consola en español) y, entre 
 3. **Create bucket** `soleil-facturas`. **Sin acceso público**: las facturas se ven solo con enlaces temporales desde el panel.
 4. **R2 → Manage API tokens → Create API token:**
    - Permiso: **Object Read & Write**.
-   - Buckets: **solo** `soleil-fotos` y `soleil-facturas`.
+   - Buckets: **solo** `soleil-images` y `soleil-facturas`.
    - Guarda el **Access Key ID**, el **Secret Access Key** y el **Account ID** (aparece en la página de R2).
-5. Guarda también la URL pública de `soleil-fotos` (la de r2.dev).
+5. Guarda también la URL pública de `soleil-images` (la de r2.dev).
 
 ## 4. Vercel (el panel en línea)
 
@@ -118,49 +118,45 @@ INSERT INTO admin_users (email, name) VALUES
 Un segundo panel, igual al oficial, con **su propia base y sus propias fotos**, para probar sin tocar los datos de la tienda. Se publica solo con cada merge a `develop`. Arriba muestra una franja amarilla **"Ambiente de pruebas"**.
 
 **A. Neon (rama `desarrollo`)**
-1. En Neon, proyecto `soleil` → **Connect** → **Branch: `desarrollo`**, **Role: `soleil_owner`**, **Connection pooling desactivado** → copiar la cadena (host **sin** `-pooler`). Es `DATABASE_URL_MIGRATIONS` de pruebas.
-2. Después del primer despliegue de `develop` (que crea las tablas y los usuarios en esta rama), en **SQL Editor** con la rama **`desarrollo`** elegida arriba:
-   ```sql
-   -- Contraseña DISTINTA a la de producción (32 caracteres, letras y números).
-   ALTER ROLE soleil_app WITH LOGIN PASSWORD 'LA_CONTRASEÑA_DE_PRUEBAS';
+1. **Branches → `desarrollo` → Reset from parent**: la rama queda como copia de `production` (tablas, usuarios de la base y datos). Producción no cambia.
+2. La copia trae **las mismas contraseñas que producción**. En **Branches → `desarrollo` → Roles**, **Reset password** de `soleil_owner` y de `soleil_app`, y guardarlas en el gestor de contraseñas. Las de producción no cambian.
+3. **Connect**, rama `desarrollo`:
+   - `soleil_owner`, **sin** pooling (host sin `-pooler`): es `DATABASE_URL_MIGRATIONS` de pruebas.
+   - `soleil_app`, **con** pooling (host con `-pooler`): es `DATABASE_URL` de pruebas.
 
-   INSERT INTO admin_users (email, name) VALUES
-     ('tu-email@gmail.com', 'Ericka'),
-     ('email-de-vanessa@gmail.com', 'Vanessa')
-   ON CONFLICT (email) DO NOTHING;
-   ```
-3. **Connect** otra vez, rama `desarrollo`, **con** pooling (host con `-pooler`): reemplazar `soleil_owner:...@` por `soleil_app:LA_CONTRASEÑA_DE_PRUEBAS@`. Es `DATABASE_URL` de pruebas.
+Los correos de `admin_users` vienen en la copia: entran las mismas personas que en producción.
 
-**B. R2:** bucket nuevo `soleil-fotos-pruebas` con **acceso público (r2.dev)** y el mismo CORS que `soleil-fotos`, pero con `https://soleil-admin-pruebas.vercel.app` en `AllowedOrigins`. En el token de R2, agregar este bucket.
+**B. R2:** bucket nuevo `soleil-fotos-pruebas` con **acceso público (r2.dev)** y el mismo CORS que `soleil-images`, pero con `https://soleil-admin-pruebas.vercel.app` (y `http://localhost:3000`, para probar en la computadora) en `AllowedOrigins`. El token de R2 debe incluir este bucket (lo más seguro es un token propio de pruebas, con **solo** `soleil-fotos-pruebas`).
 
-**C. Vercel:** en **Settings → Environment Variables**, cada variable con **Environments: Preview** y **"Select a Custom Preview Branch" → `develop`**:
+**C. Vercel:** en **Settings → Environment Variables**, cada variable con **Environments: solo Preview** (todas las ramas). Así cualquier vista previa usa la base y las fotos de pruebas, nunca las de producción. Las variables de producción quedan con **solo Production**.
 
 | Variable | Valor |
 |---|---|
-| `DATABASE_URL_MIGRATIONS` | A.1 |
-| `DATABASE_URL` | A.3 |
+| `DATABASE_URL_MIGRATIONS` | A.3, `soleil_owner` |
+| `DATABASE_URL` | A.3, `soleil_app` |
 | `AUTH_SECRET` | Otra clave al azar (distinta a la de producción) |
-| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Los mismos de producción |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Los mismos (el token ya incluye el bucket nuevo) |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Los mismos de producción (una sola variable con Production y Preview) |
+| `R2_ACCOUNT_ID` | El mismo de producción |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Los del token que incluye `soleil-fotos-pruebas` |
 | `R2_PHOTOS_BUCKET` | `soleil-fotos-pruebas` |
-| `R2_PUBLIC_URL` | La URL r2.dev de `soleil-fotos-pruebas` |
+| `R2_PUBLIC_URL` | La URL r2.dev de `soleil-fotos-pruebas`, sin `/` al final |
 
 Y en **Settings → Domains**: `soleil-admin-pruebas.vercel.app` asignado a la rama **`develop`**.
 
 **D. Google:** en el cliente, agregar el origen `https://soleil-admin-pruebas.vercel.app` y la URI `https://soleil-admin-pruebas.vercel.app/api/auth/callback/google`.
 
-**Copiar datos:** para ensayar con datos reales, en Neon se puede reiniciar la rama `desarrollo` desde `production` (**Branches → desarrollo → Reset from parent**). Borra lo que había en pruebas. Nunca al revés cuando haya ventas reales.
+**Copiar datos de nuevo:** repetir A.1 (**Reset from parent**). Borra lo que había en pruebas y vuelve a traer las contraseñas de producción, así que hay que repetir A.2 y actualizar `DATABASE_URL` y `DATABASE_URL_MIGRATIONS` de Preview en Vercel. Nunca al revés cuando haya ventas reales.
 
 ## 6. Qué se carga en cada lugar
 
 | Variable | Desarrollo (`.env.local`) | Producción (Vercel) |
 |---|---|---|
-| `DATABASE_URL` | Rama `desarrollo` de Neon | Rama `main` de Neon, usuario `soleil_app`, con `-pooler` |
-| `DATABASE_URL_MIGRATIONS` | — | Rama `main` de Neon, usuario `soleil_owner`, sin `-pooler` |
+| `DATABASE_URL` | Rama `desarrollo` de Neon | Rama `production` de Neon, usuario `soleil_app`, con `-pooler` |
+| `DATABASE_URL_MIGRATIONS` | — | Rama `production` de Neon, usuario `soleil_owner`, sin `-pooler` |
 | `AUTH_SECRET` | Clave al azar (40 caracteres) | Otra distinta |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Del cliente OAuth | Los mismos |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Del token de R2 | Los mismos |
-| `R2_PHOTOS_BUCKET`, `R2_PUBLIC_URL` | `soleil-fotos`, URL r2.dev sin `/` al final | Igual (luego, con el dominio propio) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Del token de pruebas | Del token de producción |
+| `R2_PHOTOS_BUCKET`, `R2_PUBLIC_URL` | `soleil-fotos-pruebas`, URL r2.dev sin `/` al final | `soleil-images` y su URL (luego, con el dominio propio) |
 | `R2_INVOICES_BUCKET` | `soleil-facturas` (etapa 4) | Igual |
 
 El dominio propio (`.com`) se configura en la etapa 8.
