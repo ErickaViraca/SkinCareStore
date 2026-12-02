@@ -15,16 +15,29 @@ export interface TestDatabase {
   close(): Promise<void>;
 }
 
+interface TestDatabaseOptions {
+  /**
+   * Conserva las marcas y categorías del catálogo inicial (migración 0011).
+   * Por defecto se quitan, para que cada test arme su propio catálogo.
+   */
+  readonly keepCatalogSeed?: boolean;
+}
+
 /**
  * Crea una base Postgres nueva y en memoria (PGlite) con todas las
  * migraciones aplicadas (tablas, vistas, permisos y datos iniciales).
  * Cada llamada devuelve una base independiente: los tests no comparten datos.
  */
-export async function createTestDatabase(): Promise<TestDatabase> {
+export async function createTestDatabase(options: TestDatabaseOptions = {}): Promise<TestDatabase> {
   const client = new PGlite();
   await client.waitReady;
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  if (!options.keepCatalogSeed) {
+    await client.exec(
+      "DELETE FROM categories WHERE parent_id IS NOT NULL; DELETE FROM categories; DELETE FROM brands;",
+    );
+  }
   return { client, db, close: () => client.close() };
 }
 
