@@ -516,7 +516,7 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
   - **Corte en una fecha:** desde ese día todo se registra en el sistema. **No** se migra el historial de ventas ni de compras.
   - La utilidad de antes del corte ya está en el stock, la caja y el banco: queda dentro del capital inicial, no se registra como ganancia ni se reparte.
   - **Marcas y categorías:** migración de datos `0011_catalogo_inicial` (17 marcas; 6 categorías y 5 subcategorías). Si ya existen, no se duplican.
-  - **Productos y variantes:** con su precio de venta, tono y tamaño, tipo de piel y "con color" (hoja de revisión aprobada antes de cargar).
+  - **Productos y variantes:** con su precio de venta, color (vacío, sin color o con color y tono), tamaño y tipo de piel (hoja de revisión aprobada antes de cargar).
   - **Stock inicial:** compra "Inventario inicial" con un lote por variante y el costo de la última compra (etapa 4).
   - **Saldos iniciales** de Caja y Banco el día del corte (etapa 5).
   - Todo se prueba primero en el ambiente de pruebas (`develop`) y llega a producción con el PR `develop` → `main`.
@@ -583,6 +583,6 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
 | 41 | Se puede publicar un producto sin fotos, con aviso en el panel |
 | 42 | Fotos: hasta 10 por producto, ordenadas con flechas, achicadas en el navegador y subidas directo a R2 |
 | 43 | Producto nuevo: se pueden cargar varios tonos y tamaños a la vez (opcional) y el panel arma una variante por combinación. Sin tono ni tamaño → una sola variante básica. Los nombres de tono son propios de cada producto |
-| 44 | Cada variante indica si tiene color (sí/no; por defecto no). La página pública filtra por con/sin color, tipo de piel, marca y categoría; el tono y el tamaño exactos se eligen dentro del producto |
+| 44 | Color de cada variante, sin valor por defecto: vacío (no aplica, por ejemplo un exfoliante), **Sin color** o **Con color**; con color, el tono es obligatorio. La página pública filtra por con/sin color (solo entre las variantes que lo definen), tipo de piel, marca y categoría; el tono y el tamaño exactos se eligen dentro del producto |
 | 45 | Migración del Excel con corte en una fecha, sin historial de ventas; marcas y categorías por migración de datos; capital inicial Vanessa 3.250 Bs y Ericka 8.250 Bs (§9) |
 | 46 | Notificaciones internas del panel: se diseñan antes de la etapa 4 (§10) |
