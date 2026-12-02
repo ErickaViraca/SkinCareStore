@@ -32,4 +32,11 @@ describe("buildTheme", () => {
   it("los campos de texto usan el verde bosque (el principal no se lee sobre blanco)", () => {
     expect(buildTheme(DEFAULT_PALETTE).components?.MuiTextField?.defaultProps?.color).toBe("secondary");
   });
+
+  it("las tablas usan texto de 14 px y encabezados como etiquetas (docs/UI.md §4)", () => {
+    const overrides = buildTheme(DEFAULT_PALETTE).components?.MuiTableCell?.styleOverrides;
+
+    expect(overrides?.root).toMatchObject({ fontSize: "0.875rem" });
+    expect(overrides?.head).toMatchObject({ fontSize: "0.75rem", textTransform: "uppercase" });
+  });
 });

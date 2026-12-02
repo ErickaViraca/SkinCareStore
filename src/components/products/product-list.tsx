@@ -201,7 +201,9 @@ function DesktopTable({ products }: { readonly products: readonly ProductItem[] 
                   {product.brandName}
                 </Typography>
                 <Link href={`/productos/${product.id}`} style={{ color: "inherit", textDecoration: "none" }}>
-                  <Typography sx={{ fontWeight: 600 }}>{product.name}</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                    {product.name}
+                  </Typography>
                 </Link>
               </TableCell>
               <TableCell sx={{ color: "text.secondary" }}>{product.categoryName}</TableCell>
@@ -235,7 +237,9 @@ function MobileCards({ products }: { readonly products: readonly ProductItem[] }
               <Typography variant="overline" component="div" sx={{ lineHeight: 1.4 }}>
                 {product.brandName}
               </Typography>
-              <Typography sx={{ fontWeight: 600 }}>{product.name}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {product.name}
+              </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
                 {variantsLabel(product.variantCount)} · {priceFrom(product)}
               </Typography>
