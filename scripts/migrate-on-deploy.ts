@@ -6,9 +6,11 @@
  * que puede crear tablas. La aplicación, en cambio, usa DATABASE_URL con el
  * usuario limitado `soleil_app`.
  *
- * - Producción (VERCEL_ENV=production): la variable es obligatoria; sin ella
- *   el despliegue se detiene, para no publicar código con la base desactualizada.
- * - Vista previa (preview) o fuera de Vercel: si falta, no migra y sigue.
+ * Cuándo migra lo decide decideDeployMigration (src/db/deploy-migrations.ts):
+ * - producción: siempre; sin la variable el despliegue se detiene, para no
+ *   publicar código con la base desactualizada;
+ * - ambiente de pruebas (rama `develop`): siempre que haya conexión;
+ * - vistas previas de otros PR: nunca (no cambian la base de pruebas antes del merge).
  *
  * Las migraciones se aplican una sola vez cada una (Drizzle guarda cuáles ya corrieron).
  */
@@ -16,21 +18,24 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 
+import { decideDeployMigration } from "../src/db/deploy-migrations";
+
 const MIGRATIONS_FOLDER = "src/db/migrations";
 
 async function main(): Promise<number> {
-  const url = process.env.DATABASE_URL_MIGRATIONS;
   const environment = process.env.VERCEL_ENV ?? "local";
+  const decision = decideDeployMigration(process.env);
 
-  if (!url) {
-    if (environment === "production") {
-      process.stderr.write("Falta DATABASE_URL_MIGRATIONS en producción: no se puede desplegar sin migrar.\n");
-      return 1;
-    }
-    process.stdout.write(`Sin DATABASE_URL_MIGRATIONS (${environment}): no se aplican migraciones.\n`);
+  if (decision.action === "fail") {
+    process.stderr.write(`${decision.reason}\n`);
+    return 1;
+  }
+  if (decision.action === "skip") {
+    process.stdout.write(`${decision.reason}\n`);
     return 0;
   }
 
+  const url = process.env.DATABASE_URL_MIGRATIONS;
   const pool = new Pool({ connectionString: url, max: 1 });
   try {
     await migrate(drizzle(pool), { migrationsFolder: MIGRATIONS_FOLDER });

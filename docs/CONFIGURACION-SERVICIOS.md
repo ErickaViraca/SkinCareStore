@@ -73,7 +73,7 @@ Los nombres van en español (como aparecen con la consola en español) y, entre 
 
 ## 4. Vercel (el panel en línea)
 
-Cada vez que se mergea un PR a `main`, Vercel publica el panel solo. Antes de compilar aplica las migraciones pendientes en la base de producción (`scripts/migrate-on-deploy.ts`), así nunca queda código nuevo con tablas viejas.
+Cada vez que se mergea un PR a `main`, Vercel publica el panel solo. Antes de compilar aplica las migraciones pendientes en la base de producción (`scripts/migrate-on-deploy.ts`), así nunca queda código nuevo con tablas viejas. Lo mismo pasa con `develop` y la base de pruebas. Las vistas previas de los demás PR **no** aplican migraciones: usan la base de pruebas tal como está, y el cambio llega a esa base recién con el merge a `develop`.
 
 **A. Crear el proyecto**
 1. [vercel.com](https://vercel.com) → **Add New → Project** → importar `ErickaViraca/SkinCareStore`. Si no aparece, **Adjust GitHub App Permissions** y darle acceso a ese repositorio.
