@@ -171,7 +171,12 @@ function MobileCards({ rows, actions }: Omit<TaxonomyListProps, "labels">): Reac
 function RowName({ row }: { readonly row: TaxonomyRow }): React.JSX.Element {
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-      <Typography sx={{ fontWeight: 600 }} color={row.archived ? "text.secondary" : "text.primary"}>
+      <Typography
+        variant="body2"
+        // Principales un poco más marcadas que las subcategorías; sin negrita (docs/UI.md §4).
+        sx={{ fontWeight: row.indent ? 400 : 500 }}
+        color={row.archived ? "text.secondary" : "text.primary"}
+      >
         {row.name}
       </Typography>
       {row.archived && <StatusChip label="Archivada" />}

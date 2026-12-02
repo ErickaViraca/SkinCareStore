@@ -21,6 +21,20 @@ export const NEUTRALS = {
 const DISPLAY_FONT = "var(--font-display), Georgia, serif";
 const BODY_FONT = "var(--font-body), system-ui, sans-serif";
 
+/** Tablas (docs/UI.md §4): texto de 14 px y encabezados como etiquetas (12 px, mayúsculas, gris). */
+const TABLE_CELL = {
+  styleOverrides: {
+    root: { fontSize: "0.875rem", paddingTop: 10, paddingBottom: 10, borderColor: NEUTRALS.border },
+    head: {
+      fontSize: "0.75rem",
+      fontWeight: 600,
+      letterSpacing: "0.6px",
+      textTransform: "uppercase",
+      color: NEUTRALS.textSecondary,
+    },
+  },
+} as const;
+
 export function buildTheme(palette: BrandPalette): Theme {
   return createTheme({
     palette: {
@@ -65,6 +79,7 @@ export function buildTheme(palette: BrandPalette): Theme {
           },
         },
       },
+      MuiTableCell: TABLE_CELL,
       // El amarillo verdoso no se lee bien como borde y etiqueta sobre blanco: los campos usan el verde bosque.
       MuiTextField: { defaultProps: { color: "secondary" } },
       MuiOutlinedInput: {
