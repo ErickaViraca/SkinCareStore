@@ -5,6 +5,7 @@ import { Toast } from "@/components/ui/toast";
 import { type Mutation } from "@/lib/action-state";
 
 import { ArchiveDialog } from "./archive-dialog";
+import { duplicateNameMessage } from "./duplicate-name";
 import { NameField } from "./name-field";
 import { TaxonomyList, type TaxonomyListLabels, type TaxonomyRow } from "./taxonomy-list";
 import { useTaxonomyManager } from "./use-taxonomy-manager";
@@ -66,7 +67,14 @@ export function BrandsManager({ brands, actions }: BrandsManagerProps): React.JS
           }}
           onClose={manager.closeEditor}
         >
-          {(attempt) => <NameField attempt={attempt} initial={editing?.name} example="La Roche-Posay" />}
+          {(attempt) => (
+            <NameField
+              attempt={attempt}
+              initial={editing?.name}
+              example="La Roche-Posay"
+              validate={(name) => duplicateNameMessage("marca", name, brands, editing?.id)}
+            />
+          )}
         </FormDialog>
       )}
 

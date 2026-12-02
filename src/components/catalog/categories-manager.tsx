@@ -5,9 +5,11 @@ import TextField from "@mui/material/TextField";
 
 import { FormDialog } from "@/components/ui/form-dialog";
 import { Toast } from "@/components/ui/toast";
+import { type FormAttempt } from "@/components/ui/use-form-attempt";
 import { type Mutation, fieldError } from "@/lib/action-state";
 
 import { ArchiveDialog } from "./archive-dialog";
+import { duplicateNameMessage } from "./duplicate-name";
 import { orderAsTree } from "./category-order";
 import { NameField } from "./name-field";
 import { TaxonomyList, type TaxonomyListLabels } from "./taxonomy-list";
@@ -74,18 +76,7 @@ export function CategoriesManager({ categories, actions }: CategoriesManagerProp
           }}
           onClose={manager.closeEditor}
         >
-          {(attempt) => (
-            <>
-              <NameField attempt={attempt} initial={editing?.name} example="Rostro o Sérums" />
-              <ParentField
-                key={`parent-${attempt?.count ?? 0}`}
-                categories={categories}
-                editing={editing}
-                defaultValue={attempt?.values.parentId ?? editing?.parentId ?? ""}
-                error={fieldError(attempt?.result, "parentId")}
-              />
-            </>
-          )}
+          {(attempt) => <CategoryFields attempt={attempt} categories={categories} editing={editing} />}
         </FormDialog>
       )}
 
@@ -103,6 +94,33 @@ export function CategoriesManager({ categories, actions }: CategoriesManagerProp
       )}
 
       <Toast message={manager.toast} onClose={manager.closeToast} />
+    </>
+  );
+}
+
+interface CategoryFieldsProps {
+  readonly attempt: FormAttempt | null;
+  readonly categories: readonly CategoryItem[];
+  readonly editing: CategoryItem | undefined;
+}
+
+/** Campos de la ventana: nombre (avisa si ya existe) y "Dentro de". */
+function CategoryFields({ attempt, categories, editing }: CategoryFieldsProps): React.JSX.Element {
+  return (
+    <>
+      <NameField
+        attempt={attempt}
+        initial={editing?.name}
+        example="Rostro o Sérums"
+        validate={(name) => duplicateNameMessage("categoría", name, categories, editing?.id)}
+      />
+      <ParentField
+        key={`parent-${attempt?.count ?? 0}`}
+        categories={categories}
+        editing={editing}
+        defaultValue={attempt?.values.parentId ?? editing?.parentId ?? ""}
+        error={fieldError(attempt?.result, "parentId")}
+      />
     </>
   );
 }
