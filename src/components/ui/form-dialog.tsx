@@ -6,6 +6,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import { useEffect, useRef, useState } from "react";
 
 import { type MutationResult } from "@/lib/action-state";
 
@@ -27,14 +28,24 @@ interface FormDialogProps {
  * Ventana con un formulario corto (crear o editar).
  * Usa `useActionState` (guía de frontend §4): mientras se envía, el botón se
  * deshabilita; si el servidor rechaza, muestra el mensaje y los errores por campo.
+ * "Guardar" también se deshabilita mientras un campo avisa un error propio
+ * (`setCustomValidity`, por ejemplo un nombre que ya existe).
  */
 export function FormDialog(props: FormDialogProps): React.JSX.Element {
   const [attempt, submit, pending] = useFormAttempt(props.onSubmit, props.onSuccess);
   const result = attempt?.result;
+  const formRef = useRef<HTMLFormElement>(null);
+  const [blocked, setBlocked] = useState(false);
+  const refreshBlocked = (): void => setBlocked(hasFieldError(formRef.current));
+
+  // Al abrir y después de cada intento, los campos pueden traer un error propio.
+  useEffect(() => {
+    setBlocked(hasFieldError(formRef.current));
+  }, [attempt]);
 
   return (
     <Dialog open={props.open} onClose={props.onClose} fullWidth maxWidth="xs">
-      <form action={submit} noValidate>
+      <form ref={formRef} action={submit} noValidate onChange={refreshBlocked}>
         <DialogTitle>{props.title}</DialogTitle>
         <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "8px !important" }}>
           {result && !result.ok && !result.error.fieldErrors && <Alert severity="error">{result.error.message}</Alert>}
@@ -44,11 +55,19 @@ export function FormDialog(props: FormDialogProps): React.JSX.Element {
           <Button variant="outlined" color="secondary" onClick={props.onClose} disabled={pending}>
             Cancelar
           </Button>
-          <Button type="submit" variant="contained" disabled={pending}>
+          <Button type="submit" variant="contained" disabled={pending || blocked}>
             {pending ? "Guardando…" : props.submitLabel}
           </Button>
         </DialogActions>
       </form>
     </Dialog>
+  );
+}
+
+/** Algún campo del formulario marcó un error propio con `setCustomValidity`. */
+function hasFieldError(form: HTMLFormElement | null): boolean {
+  if (!form) return false;
+  return Array.from(form.elements).some(
+    (element) => element instanceof HTMLInputElement && element.validity.customError,
   );
 }
