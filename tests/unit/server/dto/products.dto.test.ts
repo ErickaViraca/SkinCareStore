@@ -100,13 +100,29 @@ describe("DTO de productos", () => {
     ).toBe(false);
   });
 
-  it("al crear, los errores de la variante vienen con el prefijo variant.", () => {
+  it("al crear, los errores de cada variante vienen con su número", () => {
     const result = createProductSchema.safeParse({
       name: "",
       brandId: "x",
       categoryId: ID,
-      variant: { salePrice: "" },
+      variants: [{ salePrice: "10" }, { salePrice: "" }],
     });
-    expect(Object.keys(errorsOf(result))).toEqual(expect.arrayContaining(["name", "brandId", "variant.salePrice"]));
+    expect(Object.keys(errorsOf(result))).toEqual(expect.arrayContaining(["name", "brandId", "variants.1.salePrice"]));
+  });
+
+  it("pide al menos una variante y no acepta repetidas", () => {
+    const base = { name: "Oil Control", brandId: ID, categoryId: ID };
+    expect(errorsOf(createProductSchema.safeParse({ ...base, variants: [] }))).toEqual({
+      variants: "Agrega al menos una variante.",
+    });
+    const repeated = createProductSchema.safeParse({
+      ...base,
+      variants: [
+        { salePrice: "280", color: "tinted", shade: "Tono medio" },
+        { salePrice: "280", color: "tinted", shade: "tono medio" },
+        { salePrice: "280", color: "untinted" },
+      ],
+    });
+    expect(errorsOf(repeated)).toEqual({ "variants.1.shade": "Esta variante está repetida." });
   });
 });

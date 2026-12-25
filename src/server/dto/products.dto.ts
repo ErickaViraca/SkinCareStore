@@ -136,7 +136,36 @@ export const variantFieldsSchema = z
   });
 export type VariantFieldsInput = z.output<typeof variantFieldsSchema>;
 
-export const createProductSchema = productFieldsSchema.extend({ variant: variantFieldsSchema });
+/** Máximo de variantes que se crean junto con el producto (tonos × tamaños). */
+const MAX_NEW_VARIANTS = 40;
+
+/** Una variante se repite si tiene el mismo color, tono y tamaño (sin importar mayúsculas). */
+function variantKey(variant: Pick<VariantFieldsInput, "color" | "shade" | "presentation">): string {
+  return [variant.color ?? "", variant.shade ?? "", variant.presentation ?? ""].join("|").toLocaleLowerCase("es");
+}
+
+// Producto nuevo con todas sus variantes (decisión 43): una por combinación de tono y tamaño.
+export const createProductSchema = productFieldsSchema
+  .extend({
+    variants: z
+      .array(variantFieldsSchema)
+      .min(1, "Agrega al menos una variante.")
+      .max(MAX_NEW_VARIANTS, `Máximo ${MAX_NEW_VARIANTS} variantes a la vez.`),
+  })
+  .superRefine((value, context) => {
+    const seen = new Set<string>();
+    value.variants.forEach((variant, index) => {
+      const key = variantKey(variant);
+      if (seen.has(key)) {
+        context.addIssue({
+          code: "custom",
+          path: ["variants", index, "shade"],
+          message: "Esta variante está repetida.",
+        });
+      }
+      seen.add(key);
+    });
+  });
 export type CreateProductInput = z.output<typeof createProductSchema>;
 
 export const updateProductSchema = productFieldsSchema.extend({ id: idSchema });

@@ -71,10 +71,13 @@ export async function createProduct(input: CreateProductInput, db: Database = ge
   const product = await db.transaction(async (tx) => {
     const values = await productValues(tx, input, brandName);
     const created = await insertProduct(tx, values);
-    await insertVariant(tx, created.id, await variantValues(tx, input.variant, { brandName, productName: input.name }));
+    const names = { brandName, productName: input.name };
+    for (const [index, variant] of input.variants.entries()) {
+      await withVariantIndex(index, async () => insertVariant(tx, created.id, await variantValues(tx, variant, names)));
+    }
     return created;
   });
-  logger.info("Producto creado", { productId: product.id });
+  logger.info("Producto creado", { productId: product.id, variants: input.variants.length });
   return product;
 }
 
@@ -232,6 +235,22 @@ async function productValues(
   throw new BusinessRuleError("Hay demasiados productos con ese nombre. Usa un nombre más específico.");
 }
 
+/**
+ * Al crear varias variantes, un error de campo ("sku") se marca en su fila
+ * ("variants.2.sku"), para mostrarlo en la variante que corresponde.
+ */
+async function withVariantIndex<T>(index: number, operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error: unknown) {
+    if (!(error instanceof ValidationError)) throw error;
+    const fieldErrors = Object.fromEntries(
+      Object.entries(error.fieldErrors).map(([field, message]) => [`variants.${index}.${field}`, message]),
+    );
+    throw new ValidationError(error.message, fieldErrors, { cause: error });
+  }
+}
+
 /** Datos de la variante en el formato de la base, con un código (SKU) libre. */
 async function variantValues(
   db: Database,
@@ -271,7 +290,9 @@ async function resolveSku(
     }
     return sku;
   }
-  const base = suggestSku({ ...names, shade: input.shade, presentation: input.presentation });
+  // "Sin color" entra en el código para distinguirla de las variantes con tono.
+  const tone = input.color === "untinted" ? "Sin color" : input.shade;
+  const base = suggestSku({ ...names, shade: tone, presentation: input.presentation });
   for (let attempt = 1; attempt <= MAX_NUMBERED_ATTEMPTS; attempt++) {
     const sku = attempt === 1 ? base : numberedSku(base, attempt);
     if (!(await isSkuTaken(db, sku, exceptId))) return sku;

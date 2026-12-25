@@ -5,16 +5,17 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { FormActions } from "@/components/ui/form-actions";
 import { FormCard } from "@/components/ui/form-card";
 import { useFormAttempt } from "@/components/ui/use-form-attempt";
 import { type MutationResultWith } from "@/lib/action-state";
 
-import { productInputFromForm, variantInputFromForm } from "./form-data";
+import { productInputFromForm } from "./form-data";
+import { type NewVariantsState, NewVariantsCard } from "./new-variants-card";
 import { type Option, ProductFields } from "./product-fields";
-import { VariantFields } from "./variant-fields";
+import { EMPTY_OPTIONS, buildCombinations, variantsInput } from "./variant-combinations";
 
 interface NewProductFormProps {
   readonly brands: readonly Option[];
@@ -22,9 +23,12 @@ interface NewProductFormProps {
   readonly create: (input: unknown) => Promise<MutationResultWith<{ id: string }>>;
 }
 
+const EMPTY_VARIANTS: NewVariantsState = { options: EMPTY_OPTIONS, removed: new Set(), rows: {}, commonPrice: "" };
+
 /**
- * Alta de producto (opción A aprobada): en una sola pantalla, los datos del
- * producto y su primera variante. Los demás tonos o tamaños se agregan desde la ficha.
+ * Alta de producto: en una sola pantalla, los datos del producto y todas sus
+ * variantes (decisión 43). Tonos y tamaños son opcionales; después se pueden
+ * agregar más desde la ficha.
  */
 export function NewProductForm(props: NewProductFormProps): React.JSX.Element {
   const [formKey, setFormKey] = useState(0);
@@ -53,9 +57,18 @@ function NewProductFormBody({
   onCreated,
 }: NewProductFormProps & { readonly onCreated: () => void }): React.JSX.Element {
   const router = useRouter();
+  const [variants, setVariants] = useState(EMPTY_VARIANTS);
+  // Las variantes viven en el estado (no en el formulario): así no se pierden si el servidor rechaza.
+  const combinations = useMemo(
+    () => buildCombinations(variants.options).filter((combination) => !variants.removed.has(combination.key)),
+    [variants.options, variants.removed],
+  );
   const [attempt, submit, pending] = useFormAttempt(
     async (formData) => {
-      const result = await create({ ...productInputFromForm(formData), variant: variantInputFromForm(formData) });
+      const result = await create({
+        ...productInputFromForm(formData),
+        variants: variantsInput(combinations, variants.rows, variants.commonPrice),
+      });
       // Guardado: se abre la ficha del producto nuevo, donde se agregan más tonos o tamaños.
       if (result.ok) {
         onCreated();
@@ -78,12 +91,7 @@ function NewProductFormBody({
         <FormCard title="Producto">
           <ProductFields attempt={attempt} brands={brands} categories={categories} imageCount={0} />
         </FormCard>
-        <FormCard
-          title="Primera variante"
-          subtitle="Si tiene varios tonos o tamaños, después los agregas desde la ficha del producto."
-        >
-          <VariantFields attempt={attempt} />
-        </FormCard>
+        <NewVariantsCard state={variants} onChange={setVariants} combinations={combinations} result={attempt?.result} />
         <FormActions>
           <Button variant="outlined" color="secondary" component={Link} href="/productos" disabled={pending}>
             Cancelar

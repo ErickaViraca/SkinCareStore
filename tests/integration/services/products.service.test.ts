@@ -55,7 +55,11 @@ describe("servicio de productos y variantes", () => {
   let categoryId: string;
   let counter = 0;
 
-  const product = (overrides: Partial<CreateProductInput> = {}): CreateProductInput => ({
+  // `variant`: atajo para un producto de una sola variante.
+  const product = ({
+    variant: single,
+    ...overrides
+  }: Partial<CreateProductInput> & { variant?: VariantFieldsInput } = {}): CreateProductInput => ({
     name: `Effaclar Gel ${++counter}`,
     brandId,
     categoryId,
@@ -65,8 +69,8 @@ describe("servicio de productos y variantes", () => {
     published: false,
     featured: false,
     comingSoon: false,
-    variant: variant({ presentation: "200 ml" }),
     ...overrides,
+    variants: overrides.variants ?? [single ?? variant({ presentation: "200 ml" })],
   });
 
   beforeAll(async () => {
@@ -110,7 +114,7 @@ describe("servicio de productos y variantes", () => {
       expect((await getProductDetail(created.id, t.db)).variants[0]?.sku).toBe("3337875597197");
 
       const errors = await fieldErrorOf(createProduct(product({ variant: variant({ sku: "3337875597197" }) }), t.db));
-      expect(errors.sku).toMatch(/ya lo usa/);
+      expect(errors["variants.0.sku"]).toMatch(/ya lo usa/);
     });
 
     it("si la variante falla, no queda el producto a medias", async () => {
@@ -221,6 +225,38 @@ describe("servicio de productos y variantes", () => {
 
       const skus = (await getProductDetail(created.id, t.db)).variants.map((row) => row.sku);
       expect(skus).toEqual(["LRP-FIT-ME-110", "LRP-FIT-ME-120"]);
+    });
+
+    it("crea el producto con todas sus variantes de una vez, cada una con su código", async () => {
+      const created = await createProduct(
+        product({
+          name: "Oil Control",
+          variants: [
+            variant({ color: "untinted", presentation: "50 ml" }),
+            variant({ color: "tinted", shade: "Tono claro", presentation: "50 ml" }),
+            variant({ color: "tinted", shade: "Tono medio", presentation: "50 ml", salePrice: cents(30000) as Cents }),
+          ],
+        }),
+        t.db,
+      );
+
+      const rows = (await getProductDetail(created.id, t.db)).variants;
+      expect(rows.map((row) => [row.color, row.shade, row.sku, row.salePriceBs])).toEqual([
+        ["untinted", null, "LRP-OIL-CONTROL-SINCOLOR-50ML", "289.90"],
+        ["tinted", "Tono claro", "LRP-OIL-CONTROL-TONOCLARO-50ML", "289.90"],
+        ["tinted", "Tono medio", "LRP-OIL-CONTROL-TONOMEDIO-50ML", "300.00"],
+      ]);
+    });
+
+    it("si una variante falla, no crea nada y marca el error en su fila", async () => {
+      await createProduct(product({ variant: variant({ sku: "OCUPADO-1" }) }), t.db);
+      const name = "Con error en la fila 2";
+      const errors = await fieldErrorOf(
+        createProduct(product({ name, variants: [variant(), variant({ sku: "OCUPADO-1", presentation: "1" })] }), t.db),
+      );
+      expect(errors).toEqual({ "variants.1.sku": "Ese código (SKU) ya lo usa otra variante." });
+      const { rows } = await t.client.query("SELECT 1 FROM products WHERE name = $1", [name]);
+      expect(rows).toHaveLength(0);
     });
 
     it("guarda el color: vacío, sin color o con color y tono", async () => {
