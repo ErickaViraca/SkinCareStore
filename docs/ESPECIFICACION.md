@@ -516,7 +516,7 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
   - **Corte en una fecha:** desde ese día todo se registra en el sistema. **No** se migra el historial de ventas ni de compras.
   - La utilidad de antes del corte ya está en el stock, la caja y el banco: queda dentro del capital inicial, no se registra como ganancia ni se reparte.
   - **Marcas y categorías:** migración de datos `0011_catalogo_inicial` (17 marcas; 6 categorías y 5 subcategorías). Si ya existen, no se duplican.
-  - **Productos y variantes:** con su precio de venta, color (vacío, sin color o con color y tono), tamaño y tipo de piel (hoja de revisión aprobada antes de cargar).
+  - **Productos y variantes:** migración de datos `0013_productos_iniciales`, generada con `npm run import:productos` desde `scripts/data/productos-iniciales.json` (la hoja "REVISIÓN PRODUCTOS"). Entran sin publicar, con precio de venta, color, tono, tamaño y tipo de piel. Reglas acordadas: la duda "¿Tiene color?" queda **Sin color**; "Con color" sin tono queda **Tono medio**; una fila sin precio no se carga (se agrega desde el panel). Un producto que ya existe no se toca.
   - **Stock inicial:** compra "Inventario inicial" con un lote por variante y el costo de la última compra (etapa 4).
   - **Saldos iniciales** de Caja y Banco el día del corte (etapa 5).
   - Todo se prueba primero en el ambiente de pruebas (`develop`) y llega a producción con el PR `develop` → `main`.
