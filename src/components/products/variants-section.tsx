@@ -25,6 +25,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { type ToastMessage } from "@/components/ui/toast";
 import { type Cents, formatBs } from "@/domain/money";
 import { type Mutation } from "@/lib/action-state";
+import { VARIANT_COLOR_LABELS } from "@/lib/variant-colors";
 
 import { variantInputFromForm } from "./form-data";
 import { type VariantInitial, VariantFields } from "./variant-fields";
@@ -55,9 +56,10 @@ interface VariantsSectionProps {
 
 const money = (amount: number | null): string => (amount === null ? "—" : formatBs(amount as Cents));
 
-/** "Tono 110 · 30 ml", o "Única" si no tiene tono ni tamaño. */
-export function variantLabel(variant: Pick<VariantItem, "shade" | "presentation">): string {
-  return [variant.shade, variant.presentation].filter(Boolean).join(" · ") || "Única";
+/** "110 · 30 ml", "Sin color · 50 ml", o "Única" si no tiene color ni tamaño. */
+export function variantLabel(variant: Pick<VariantItem, "color" | "shade" | "presentation">): string {
+  const tone = variant.color === "untinted" ? VARIANT_COLOR_LABELS.untinted : variant.shade;
+  return [tone, variant.presentation].filter(Boolean).join(" · ") || "Única";
 }
 
 type Editor = { readonly mode: "add" } | { readonly mode: "edit"; readonly variant: VariantItem } | null;

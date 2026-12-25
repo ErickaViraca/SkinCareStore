@@ -60,9 +60,14 @@ describe("centsToInput", () => {
 
 describe("variantLabel", () => {
   it("une tono y tamaño, o dice Única", () => {
-    expect(variantLabel({ shade: "110", presentation: "30 ml" })).toBe("110 · 30 ml");
-    expect(variantLabel({ shade: null, presentation: "200 ml" })).toBe("200 ml");
-    expect(variantLabel({ shade: null, presentation: null })).toBe("Única");
+    expect(variantLabel({ color: "tinted", shade: "110", presentation: "30 ml" })).toBe("110 · 30 ml");
+    expect(variantLabel({ color: null, shade: null, presentation: "200 ml" })).toBe("200 ml");
+    expect(variantLabel({ color: null, shade: null, presentation: null })).toBe("Única");
+  });
+
+  it("sin color lo dice, para distinguirla de las variantes con tono", () => {
+    expect(variantLabel({ color: "untinted", shade: null, presentation: "50 ml" })).toBe("Sin color · 50 ml");
+    expect(variantLabel({ color: "untinted", shade: null, presentation: null })).toBe("Sin color");
   });
 });
 

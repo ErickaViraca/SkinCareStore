@@ -11,6 +11,7 @@ describe("DTO de variantes", () => {
   it("convierte montos, stock y porcentaje, y deja vacíos como null", () => {
     const parsed = variantFieldsSchema.parse({
       sku: "  ",
+      color: "tinted",
       shade: " 110 ",
       salePrice: "289,90",
       minStock: "3",
@@ -21,6 +22,7 @@ describe("DTO de variantes", () => {
     expect(parsed).toEqual({
       sku: null,
       barcode: null,
+      color: "tinted",
       shade: "110",
       presentation: null,
       salePrice: 28990,
@@ -30,6 +32,25 @@ describe("DTO de variantes", () => {
       marginFixed: 2000,
       published: true,
     });
+  });
+
+  it("color vacío = no aplica; no hay valor por defecto", () => {
+    expect(variantFieldsSchema.parse({ salePrice: "10" }).color).toBeNull();
+    expect(variantFieldsSchema.parse({ salePrice: "10", color: "" }).color).toBeNull();
+    expect(variantFieldsSchema.parse({ salePrice: "10", color: "untinted" }).color).toBe("untinted");
+  });
+
+  it("con color pide el tono; sin color o sin dato no acepta tono", () => {
+    expect(errorsOf(variantFieldsSchema.safeParse({ salePrice: "10", color: "tinted", shade: " " }))).toEqual({
+      shade: "Con color, escribe el tono.",
+    });
+    expect(errorsOf(variantFieldsSchema.safeParse({ salePrice: "10", color: "untinted", shade: "Medio" }))).toEqual({
+      shade: "El tono solo va con “Con color”.",
+    });
+    expect(errorsOf(variantFieldsSchema.safeParse({ salePrice: "10", shade: "Medio" }))).toEqual({
+      shade: "El tono solo va con “Con color”.",
+    });
+    expect(errorsOf(variantFieldsSchema.safeParse({ salePrice: "10", color: "rojo" }))).toHaveProperty("color");
   });
 
   it("modo de margen vacío = el de la tienda", () => {

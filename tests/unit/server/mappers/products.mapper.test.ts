@@ -17,6 +17,7 @@ describe("mappers de productos", () => {
       productId: "p",
       sku: "LRP-1",
       barcode: null,
+      color: "tinted",
       shade: "110",
       presentation: null,
       salePriceBs: "289.90",
