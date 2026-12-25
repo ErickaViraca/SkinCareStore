@@ -22,7 +22,8 @@
     "test:watch": "vitest --project unit --project integration",
     "test:postgres": "vitest run --project postgres",
     "test:coverage": "vitest run --project unit --project integration --coverage",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run arch && npm run unused && npm test"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run arch && npm run unused && npm test",
+    "import:productos": "tsx scripts/generate-products-import.ts"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

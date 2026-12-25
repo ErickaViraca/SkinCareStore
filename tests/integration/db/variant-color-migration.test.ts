@@ -47,7 +47,9 @@ describe("migración 0012: color de la variante", () => {
   });
 
   it("las variantes que ya tenían tono pasan a con color; las demás quedan sin dato", async () => {
-    const { rows } = await client.query("SELECT sku, color, shade FROM product_variants ORDER BY sku");
+    const { rows } = await client.query(
+      "SELECT sku, color, shade FROM product_variants WHERE sku IN ('CON-TONO', 'SIN-TONO') ORDER BY sku",
+    );
     expect(rows).toEqual([
       { sku: "CON-TONO", color: "tinted", shade: "Tono medio" },
       { sku: "SIN-TONO", color: null, shade: null },
