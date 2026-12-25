@@ -97,7 +97,7 @@ docs/         especificación y decisiones
 - `published, featured, coming_soon, archived_at, created_at, updated_at`
 - `coming_soon` ("Disponible pronto"): casilla **manual**. Sin stock, la página pública muestra "Disponible pronto" en vez de "Agotado"; con stock no cambia nada. El sistema nunca la marca ni la desmarca solo.
 - El `slug` se arma con marca + nombre (`la-roche-posay-effaclar-gel`); solo cambia si cambia el nombre o la marca.
-- Se crea en una sola pantalla con su **primera variante**; los demás tonos o tamaños se agregan desde la ficha. Se puede publicar sin fotos (con aviso).
+- Se crea en una sola pantalla con **todas sus variantes**: tonos (con o sin color) y tamaños opcionales, una variante por combinación, cada una con su precio (decisión 43). Después se pueden agregar más desde la ficha. Se puede publicar sin fotos (con aviso).
 
 **product_variants** (lo que se vende y se cuenta)
 - `id, product_id, sku (único), barcode`
@@ -578,7 +578,7 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
 | 36 | Bocetos aprobados del inicio, lista de productos y ficha de producto (docs/UI.md) |
 | 37 | Reordenar las tarjetas del inicio arrastrándolas queda para más adelante |
 | 38 | Categorías con un solo nivel de subcategorías; marcas y categorías se archivan, nunca se borran (§3.2) |
-| 39 | Producto nuevo con su primera variante en la misma pantalla; SKU automático y editable (código de fábrica) |
+| 39 | Producto nuevo con sus variantes en la misma pantalla (ampliada por la decisión 43); SKU automático y editable (código de fábrica) |
 | 40 | Estado público "Disponible pronto" con casilla manual por producto; sin stock y sin casilla = "Agotado" |
 | 41 | Se puede publicar un producto sin fotos, con aviso en el panel |
 | 42 | Fotos: hasta 10 por producto, ordenadas con flechas, achicadas en el navegador y subidas directo a R2 |

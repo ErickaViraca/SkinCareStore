@@ -35,7 +35,7 @@ const VARIANT = { salePrice: "289,90" };
 const CASES = [
   {
     name: "createProduct",
-    run: () => createProductAction({ ...PRODUCT, variant: VARIANT }),
+    run: () => createProductAction({ ...PRODUCT, variants: [VARIANT] }),
     service: service.createProduct,
   },
   { name: "updateProduct", run: () => updateProductAction({ ...PRODUCT, id: ID }), service: service.updateProduct },
@@ -73,9 +73,9 @@ describe("acciones de productos y variantes", () => {
   });
 
   it("crear devuelve el id del producto nuevo y pasa los montos en centavos", async () => {
-    expect(await createProductAction({ ...PRODUCT, variant: VARIANT })).toEqual({ ok: true, data: { id: "nuevo" } });
+    expect(await createProductAction({ ...PRODUCT, variants: [VARIANT] })).toEqual({ ok: true, data: { id: "nuevo" } });
     expect(service.createProduct).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Effaclar", variant: expect.objectContaining({ salePrice: 28990 }) }),
+      expect.objectContaining({ name: "Effaclar", variants: [expect.objectContaining({ salePrice: 28990 })] }),
     );
   });
 
