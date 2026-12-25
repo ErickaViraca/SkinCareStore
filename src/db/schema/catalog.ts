@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import { type AnyPgColumn, boolean, check, index, integer, numeric, pgTable, text, uuid } from "drizzle-orm/pg-core";
 
+import { type VariantColor } from "@/domain/variant-color";
+
 import { createdAt, id, money, timestampTz, updatedAt } from "./columns";
 import { marginModeEnum, priceChangeReasonEnum } from "./enums";
 import { adminUsers } from "./settings";
@@ -80,6 +82,8 @@ export const productVariants = pgTable(
       .references(() => products.id),
     sku: text("sku").notNull().unique(),
     barcode: text("barcode"),
+    /** Vacío = no aplica; "untinted" = sin color; "tinted" = con color (decisión 44). */
+    color: text("color").$type<VariantColor>(),
     shade: text("shade"),
     presentation: text("presentation"),
     salePriceBs: money("sale_price_bs").notNull(),
@@ -96,6 +100,12 @@ export const productVariants = pgTable(
   (table) => [
     index("product_variants_product_id_idx").on(table.productId),
     check("product_variants_sale_price_non_negative", sql`${table.salePriceBs} >= 0`),
+    check("product_variants_color_known", sql`${table.color} IS NULL OR ${table.color} IN ('untinted', 'tinted')`),
+    // Con color, el tono es obligatorio; sin color o sin dato, no hay tono.
+    check(
+      "product_variants_shade_matches_color",
+      sql`(${table.color} = 'tinted' AND ${table.shade} IS NOT NULL) OR (${table.color} IS DISTINCT FROM 'tinted' AND ${table.shade} IS NULL)`,
+    ),
     check("product_variants_min_stock_non_negative", sql`${table.minStock} IS NULL OR ${table.minStock} >= 0`),
     check("product_variants_margin_pct_non_negative", sql`${table.marginPct} IS NULL OR ${table.marginPct} >= 0`),
     check(

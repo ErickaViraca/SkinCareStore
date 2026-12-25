@@ -43,6 +43,7 @@ function fakeStorage(): PhotoStorage & { files: Map<string, { size: number; cont
 const variant = (overrides: Partial<VariantFieldsInput> = {}): VariantFieldsInput => ({
   sku: null,
   barcode: null,
+  color: null,
   shade: null,
   presentation: null,
   salePrice: cents(10000),
@@ -73,7 +74,7 @@ describe("servicio de fotos", () => {
           published: true,
           featured: false,
           comingSoon: false,
-          variant: variant({ shade: "110" }),
+          variant: variant({ color: "tinted", shade: "110" }),
         },
         t.db,
       )
@@ -173,7 +174,7 @@ describe("servicio de fotos", () => {
   it("asigna una foto a un tono del mismo producto (o a todo el producto)", async () => {
     const storage = fakeStorage();
     const productId = await newProduct();
-    const tone = await addVariant(productId, variant({ shade: "120" }), t.db);
+    const tone = await addVariant(productId, variant({ color: "tinted", shade: "120" }), t.db);
     const otherTone = (await getProductDetail(await newProduct(), t.db)).variants[0];
     const photo = await upload(storage, productId);
 

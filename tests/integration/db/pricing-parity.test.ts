@@ -121,7 +121,7 @@ describe("paridad del precio mínimo entre TypeScript y SQL", () => {
 
       await expect(
         t.client.query(
-          "UPDATE product_variants SET shade = 'Tono medio', sale_price_bs = sale_price_bs WHERE id = $1",
+          "UPDATE product_variants SET color = 'tinted', shade = 'Tono medio', sale_price_bs = sale_price_bs WHERE id = $1",
           [variantId],
         ),
       ).resolves.toBeDefined();

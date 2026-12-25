@@ -46,6 +46,7 @@ export function toVariantDto(row: VariantDetailRow): VariantDto {
     id: row.id,
     sku: row.sku,
     barcode: row.barcode,
+    color: row.color,
     shade: row.shade,
     presentation: row.presentation,
     salePriceCents: parseDbMoney(row.salePriceBs),

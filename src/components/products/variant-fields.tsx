@@ -9,7 +9,9 @@ import TextField from "@mui/material/TextField";
 import { useState } from "react";
 
 import { type FormAttempt, initialValue } from "@/components/ui/use-form-attempt";
+import { VARIANT_COLORS, type VariantColor } from "@/domain/variant-color";
 import { fieldError } from "@/lib/action-state";
+import { VARIANT_COLOR_LABELS } from "@/lib/variant-colors";
 
 import { VARIANT_PREFIX, centsToInput } from "./form-data";
 
@@ -17,6 +19,7 @@ import { VARIANT_PREFIX, centsToInput } from "./form-data";
 export interface VariantInitial {
   readonly sku: string;
   readonly barcode: string | null;
+  readonly color: VariantColor | null;
   readonly shade: string | null;
   readonly presentation: string | null;
   readonly salePriceCents: number;
@@ -45,12 +48,19 @@ const MARGIN_MODES = [
  */
 export function VariantFields({ attempt, initial }: VariantFieldsProps): React.JSX.Element {
   const [marginMode, setMarginMode] = useState(initialValue(attempt, fieldName("marginMode"), initial?.marginMode));
+  const [color, setColor] = useState(initialValue(attempt, fieldName("color"), initial?.color));
   const [published, setPublished] = useState(initial?.published ?? true);
   const field = (spec: FieldSpec): React.JSX.Element => <VariantTextField attempt={attempt} spec={spec} />;
   const saved = savedValues(initial);
 
   return (
     <Grid container spacing={2}>
+      <ColorFields
+        color={color}
+        onColorChange={setColor}
+        attempt={attempt}
+        shadeField={field({ ...SHADE_FIELD, saved: saved.shade })}
+      />
       {MAIN_FIELDS.map((spec) => (
         <Grid key={spec.field} size={{ xs: 12, sm: 6 }}>
           {field({ ...spec, saved: saved[spec.field] })}
@@ -93,13 +103,13 @@ interface FieldSpec {
 }
 
 const MAIN_FIELDS: readonly FieldSpec[] = [
-  { field: "shade", label: "Tono", helperText: "Opcional. Ej.: 110 o Nude" },
   { field: "presentation", label: "Tamaño", helperText: "Opcional. Ej.: 200 ml" },
   { field: "salePrice", label: "Precio de venta", helperText: "Ej.: 289,90", required: true, kind: "money" },
   { field: "minStock", label: "Stock mínimo", helperText: "Vacío: usa el de la tienda", kind: "number" },
   { field: "sku", label: "Código (SKU)", helperText: "Vacío: se genera solo. Puedes poner el código de fábrica." },
   { field: "barcode", label: "Código de barras", helperText: "Opcional" },
 ];
+const SHADE_FIELD: FieldSpec = { field: "shade", label: "Tono", helperText: "Ej.: Tono medio o 110", required: true };
 const PCT_FIELD: FieldSpec = {
   field: "marginPct",
   label: "Porcentaje",
@@ -195,6 +205,50 @@ function MarginFields(props: MarginFieldsProps): React.JSX.Element {
       {(marginMode === "fixed" || marginMode === "max") && (
         <Grid size={{ xs: 12, sm: marginMode === "max" ? 3 : 6 }}>{props.fixedField}</Grid>
       )}
+    </>
+  );
+}
+
+interface ColorFieldsProps {
+  readonly color: string;
+  readonly onColorChange: (color: string) => void;
+  readonly attempt: FormAttempt | null;
+  readonly shadeField: React.JSX.Element;
+}
+
+/**
+ * Color de la variante (decisión 44), sin valor por defecto: "No aplica"
+ * (un exfoliante), "Sin color" o "Con color", que pide el tono.
+ */
+function ColorFields({ color, onColorChange, attempt, shadeField }: ColorFieldsProps): React.JSX.Element {
+  const error = fieldError(attempt?.result, fieldName("color"), "color");
+  return (
+    <>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField
+          key={`color-${attempt?.count ?? 0}`}
+          select
+          name={fieldName("color")}
+          label="Color"
+          value={color}
+          onChange={(event) => onColorChange(event.target.value)}
+          fullWidth
+          // Muestra "No aplica" cuando está vacío, en vez de dejar el campo en blanco.
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+          error={Boolean(error)}
+          helperText={error ?? "Solo para productos con o sin tinte, como un bloqueador."}
+        >
+          <MenuItem value="">
+            <em>No aplica</em>
+          </MenuItem>
+          {VARIANT_COLORS.map((value) => (
+            <MenuItem key={value} value={value}>
+              {VARIANT_COLOR_LABELS[value]}
+            </MenuItem>
+          ))}
+        </TextField>
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>{color === "tinted" && shadeField}</Grid>
     </>
   );
 }

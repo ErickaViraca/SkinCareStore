@@ -4,6 +4,7 @@ import { and, asc, count, eq, isNull, ne } from "drizzle-orm";
 
 import { type Database } from "@/db/client";
 import { productVariants, variantPricingView, variantStockView } from "@/db/schema";
+import { type VariantColor } from "@/domain/variant-color";
 import { createLogger } from "@/server/logger/logger";
 
 import { firstOrThrow, withDatabaseErrors } from "./database-errors";
@@ -28,6 +29,10 @@ const run = <T>(operation: string, query: () => Promise<T>): Promise<T> =>
           field: "salePrice",
           message: "El precio no puede ser menor al precio mínimo de esta variante.",
         },
+        product_variants_shade_matches_color: {
+          field: "shade",
+          message: "Con color, escribe el tono. Sin color, deja el tono vacío.",
+        },
         product_variants_fixed_margin_required: {
           field: "marginFixed",
           message: "Este modo de margen necesita un monto fijo.",
@@ -41,6 +46,7 @@ const run = <T>(operation: string, query: () => Promise<T>): Promise<T> =>
 export interface VariantValues {
   readonly sku: string;
   readonly barcode: string | null;
+  readonly color: VariantColor | null;
   readonly shade: string | null;
   readonly presentation: string | null;
   readonly salePriceBs: string;
@@ -69,6 +75,7 @@ const columns = {
   productId: productVariants.productId,
   sku: productVariants.sku,
   barcode: productVariants.barcode,
+  color: productVariants.color,
   shade: productVariants.shade,
   presentation: productVariants.presentation,
   salePriceBs: productVariants.salePriceBs,

@@ -242,6 +242,7 @@ async function variantValues(
   return {
     sku: await resolveSku(db, input, names, exceptId),
     barcode: input.barcode,
+    color: input.color,
     shade: input.shade,
     presentation: input.presentation,
     salePriceBs: toDbMoney(input.salePrice),

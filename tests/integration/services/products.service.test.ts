@@ -27,6 +27,7 @@ function variant(overrides: Partial<VariantFieldsInput> = {}): VariantFieldsInpu
   return {
     sku: null,
     barcode: null,
+    color: null,
     shade: null,
     presentation: null,
     salePrice: cents(28990) as Cents,
@@ -203,7 +204,7 @@ describe("servicio de productos y variantes", () => {
 
       const updated = await updateVariant(
         variantRow.id,
-        variant({ sku: variantRow.sku, shade: "Tono 2", salePrice: cents(30000) as Cents }),
+        variant({ sku: variantRow.sku, color: "tinted", shade: "Tono 2", salePrice: cents(30000) as Cents }),
         t.db,
       );
       expect(updated).toMatchObject({ sku: variantRow.sku, shade: "Tono 2", salePriceBs: "300.00" });
@@ -212,11 +213,36 @@ describe("servicio de productos y variantes", () => {
 
   describe("variantes", () => {
     it("agrega tonos a un producto existente", async () => {
-      const created = await createProduct(product({ name: "Fit Me", variant: variant({ shade: "110" }) }), t.db);
-      await addVariant(created.id, variant({ shade: "120" }), t.db);
+      const created = await createProduct(
+        product({ name: "Fit Me", variant: variant({ color: "tinted", shade: "110" }) }),
+        t.db,
+      );
+      await addVariant(created.id, variant({ color: "tinted", shade: "120" }), t.db);
 
       const skus = (await getProductDetail(created.id, t.db)).variants.map((row) => row.sku);
       expect(skus).toEqual(["LRP-FIT-ME-110", "LRP-FIT-ME-120"]);
+    });
+
+    it("guarda el color: vacío, sin color o con color y tono", async () => {
+      const created = await createProduct(
+        product({ name: "Oil Control", variant: variant({ color: "untinted" }) }),
+        t.db,
+      );
+      await addVariant(created.id, variant({ color: "tinted", shade: "Tono medio" }), t.db);
+      const plain = await createProduct(product({ name: "Gel limpiador" }), t.db);
+
+      const tones = (await getProductDetail(created.id, t.db)).variants.map((row) => [row.color, row.shade]);
+      expect(tones).toEqual([
+        ["untinted", null],
+        ["tinted", "Tono medio"],
+      ]);
+      expect((await getProductDetail(plain.id, t.db)).variants[0]).toMatchObject({ color: null, shade: null });
+    });
+
+    it("la base rechaza con color sin tono (y lo explica en el campo)", async () => {
+      const created = await createProduct(product({ name: "Sin tono" }), t.db);
+      const errors = await fieldErrorOf(addVariant(created.id, variant({ color: "tinted", shade: null }), t.db));
+      expect(errors.shade).toMatch(/escribe el tono/);
     });
 
     it("no agrega variantes a un producto archivado o inexistente", async () => {
@@ -233,7 +259,7 @@ describe("servicio de productos y variantes", () => {
 
       await expect(archiveVariant(first.id, t.db)).rejects.toBeInstanceOf(BusinessRuleError);
 
-      await addVariant(created.id, variant({ shade: "Otro" }), t.db);
+      await addVariant(created.id, variant({ color: "tinted", shade: "Otro" }), t.db);
       await expect(archiveVariant(first.id, t.db)).resolves.toMatchObject({ id: first.id });
       await expect(restoreVariant(first.id, t.db)).resolves.toMatchObject({ archivedAt: null });
     });
@@ -242,10 +268,13 @@ describe("servicio de productos y variantes", () => {
   describe("lista y archivo", () => {
     it("resume variantes activas, precio desde y texto para buscar", async () => {
       const created = await createProduct(
-        product({ name: "Lista", variant: variant({ shade: "Nude", salePrice: cents(15000) as Cents }) }),
+        product({
+          name: "Lista",
+          variant: variant({ color: "tinted", shade: "Nude", salePrice: cents(15000) as Cents }),
+        }),
         t.db,
       );
-      await addVariant(created.id, variant({ shade: "Rojo", salePrice: cents(12000) as Cents }), t.db);
+      await addVariant(created.id, variant({ color: "tinted", shade: "Rojo", salePrice: cents(12000) as Cents }), t.db);
 
       const row = (await listProducts(t.db)).find((item) => item.id === created.id);
       expect(row).toMatchObject({ variantCount: 2, priceFromBs: "120.00", archivedAt: null });

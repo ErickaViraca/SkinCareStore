@@ -5,6 +5,7 @@ import { z } from "zod";
 import { type Cents, parseMoneyInput } from "@/domain/money";
 import { SKIN_TYPES, normalizeSkinTypes } from "@/domain/skin-types";
 import { MAX_SKU_LENGTH } from "@/domain/sku";
+import { VARIANT_COLORS, type VariantColor } from "@/domain/variant-color";
 
 import { idSchema } from "./taxonomy.dto";
 
@@ -100,6 +101,11 @@ export const variantFieldsSchema = z
     // Vacío → el sistema sugiere uno (marca + producto + tono/tamaño).
     sku: optionalText(MAX_SKU_LENGTH),
     barcode: optionalText(40),
+    // Sin valor por defecto: vacío = no aplica (decisión 44).
+    color: z
+      .union([z.enum(VARIANT_COLORS, { error: "Color desconocido." }), z.literal("")])
+      .nullish()
+      .transform((value) => value || null),
     shade: optionalText(60),
     presentation: optionalText(60),
     salePrice: moneySchema,
@@ -114,6 +120,12 @@ export const variantFieldsSchema = z
     published: z.boolean().default(true),
   })
   .superRefine((value, context) => {
+    if (value.color === "tinted" && value.shade === null) {
+      context.addIssue({ code: "custom", path: ["shade"], message: "Con color, escribe el tono." });
+    }
+    if (value.color !== "tinted" && value.shade !== null) {
+      context.addIssue({ code: "custom", path: ["shade"], message: "El tono solo va con “Con color”." });
+    }
     if ((value.marginMode === "fixed" || value.marginMode === "max") && value.marginFixed === null) {
       context.addIssue({
         code: "custom",
@@ -160,6 +172,7 @@ export interface VariantDto {
   readonly id: string;
   readonly sku: string;
   readonly barcode: string | null;
+  readonly color: VariantColor | null;
   readonly shade: string | null;
   readonly presentation: string | null;
   readonly salePriceCents: number;

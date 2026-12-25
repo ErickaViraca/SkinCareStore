@@ -36,6 +36,8 @@ export function variantInputFromForm(formData: FormData): Record<string, unknown
   return {
     sku: field("sku"),
     barcode: field("barcode"),
+    color: field("color"),
+    // Sin "Con color" el campo de tono no está en el formulario: queda vacío.
     shade: field("shade"),
     presentation: field("presentation"),
     salePrice: field("salePrice"),
