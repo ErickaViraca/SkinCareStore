@@ -90,4 +90,37 @@ describe("planCatalogImport", () => {
     expect(plan.skipped).toEqual([{ sheetRow: expect.any(Number), reason: "Variante repetida en el mismo producto." }]);
     expect(plan.products[0]?.variants.map((v) => v.sku)).toEqual(["EUC-GEL-DE-LIMPIEZA", "EUC-GEL-DE-LIMPIEZA-GRANDE"]);
   });
+
+  it("no carga filas sin marca, nombre o categoría, ni de un producto con dos categorías", () => {
+    const plan = planCatalogImport([
+      row({ sheetRow: 101, brand: " " }),
+      row({ sheetRow: 102, product: "" }),
+      row({ sheetRow: 103, category: "" }),
+      row({ sheetRow: 104 }),
+      row({ sheetRow: 105, size: "50 ml", category: "Sérums" }),
+    ]);
+    expect(plan.skipped).toEqual([
+      { sheetRow: 101, reason: "Falta la marca o el nombre del producto." },
+      { sheetRow: 102, reason: "Falta la marca o el nombre del producto." },
+      { sheetRow: 103, reason: "Falta la categoría." },
+      { sheetRow: 105, reason: "Otra fila del mismo producto tiene otra categoría." },
+    ]);
+    expect(plan.products.map((p) => p.variants.length)).toEqual([1]);
+  });
+
+  it("acepta reglas propias para las dudas de color", () => {
+    const plan = planCatalogImport([row({ review: "¿Tiene color?" }), row({ product: "Otro", color: "con color" })], {
+      colorWhenAsked: "tinted",
+      toneWhenMissing: "Natural",
+    });
+    expect(plan.products.map((p) => [p.variants[0]?.color, p.variants[0]?.shade])).toEqual([
+      ["tinted", "Natural"],
+      ["tinted", "Natural"],
+    ]);
+  });
+
+  it("dos productos distintos con el mismo slug quedan numerados", () => {
+    const plan = planCatalogImport([row({ product: "Gel-limpieza" }), row({ product: "Gel limpieza" })]);
+    expect(plan.products.map((p) => p.slug)).toEqual(["eucerin-gel-limpieza", "eucerin-gel-limpieza-2"]);
+  });
 });
