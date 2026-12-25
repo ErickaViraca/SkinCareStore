@@ -74,7 +74,7 @@ describe("servicio de fotos", () => {
           published: true,
           featured: false,
           comingSoon: false,
-          variant: variant({ color: "tinted", shade: "110" }),
+          variants: [variant({ color: "tinted", shade: "110" })],
         },
         t.db,
       )
