@@ -2,12 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { type Cents, cents } from "@/domain/money";
 import { type RegisterPurchaseInput } from "@/server/dto/purchases.dto";
-import { BusinessRuleError, ValidationError } from "@/server/errors/app-error";
+import { BusinessRuleError, NotFoundError, ValidationError } from "@/server/errors/app-error";
 import {
   getPurchase,
   getPurchaseFormOptions,
   getPurchases,
   registerPurchase,
+  voidPurchase,
 } from "@/server/services/purchases.service";
 
 import { accountId, createProduct, createVariant, partnerId } from "../../helpers/fixtures";
@@ -169,5 +170,108 @@ describe("registro de compras", () => {
       ["Vanessa", "partner"],
     ]);
     expect(options.variants.length).toBeGreaterThan(0);
+  });
+
+  describe("anular", () => {
+    const register = async (variantId: string, payments: RegisterPurchaseInput["payments"]): Promise<string> =>
+      (await registerPurchase(purchase([line(variantId, 4, 5000)], payments), null, t.db)).id;
+
+    it("saca las unidades, devuelve lo de la tienda a la cuenta elegida y anula el aporte de la socia", async () => {
+      const variant = await createVariant(t.client, { salePriceBs: "100.00" });
+      const caja = await accountId(t.client, "Caja");
+      const id = await register(variant, [
+        { source: "account", payerId: banco, amount: cents(15000) },
+        { source: "partner", payerId: vanessa, amount: cents(5000) },
+      ]);
+      const cajaBefore = Number(
+        await scalar("SELECT balance_bs AS value FROM v_account_balance WHERE account_id = $1", [caja]),
+      );
+
+      await voidPurchase(
+        { id, reason: "not_arrived", comment: "El proveedor devolvió en efectivo", refundAccountId: caja },
+        null,
+        t.db,
+      );
+
+      const detail = await getPurchase(id, t.db);
+      expect(detail.header).toMatchObject({
+        status: "voided",
+        voidReason: "not_arrived",
+        voidComment: "El proveedor devolvió en efectivo",
+        refundAccountName: "Caja",
+      });
+      expect(await scalar("SELECT on_hand AS value FROM v_variant_stock WHERE variant_id = $1", [variant])).toBe(0);
+      expect(
+        Number(await scalar("SELECT balance_bs AS value FROM v_account_balance WHERE account_id = $1", [caja])),
+      ).toBe(cajaBefore + 150);
+      expect(await scalar("SELECT status AS value FROM capital_movements WHERE purchase_id = $1", [id])).toBe("voided");
+      // El precio no baja solo.
+      expect(await scalar("SELECT sale_price_bs AS value FROM product_variants WHERE id = $1", [variant])).toBe(
+        "100.00",
+      );
+
+      await expect(
+        voidPurchase({ id, reason: "entry_error", comment: null, refundAccountId: caja }, null, t.db),
+      ).rejects.toThrow("ya está anulada");
+    });
+
+    it("no se puede si alguna unidad ya salió del stock", async () => {
+      const variant = await createVariant(t.client, { salePriceBs: "100.00" });
+      const id = await register(variant, [{ source: "account", payerId: banco, amount: cents(20000) }]);
+      const lot = await scalar("SELECT id AS value FROM lots WHERE purchase_id = $1", [id]);
+      await t.client.query(
+        "INSERT INTO stock_movements (variant_id, lot_id, quantity, type) VALUES ($1, $2, -1, 'damaged')",
+        [variant, lot],
+      );
+
+      await expect(
+        voidPurchase({ id, reason: "entry_error", comment: null, refundAccountId: banco }, null, t.db),
+      ).rejects.toThrow("1 unidad ya salió del stock");
+      expect((await getPurchase(id, t.db)).header.status).toBe("registered");
+    });
+
+    it("si la tienda puso dinero, pide la cuenta de devolución; si pagó solo una socia, no hace falta", async () => {
+      const variant = await createVariant(t.client, { salePriceBs: "100.00" });
+      const storePaid = await register(variant, [{ source: "account", payerId: banco, amount: cents(20000) }]);
+      await expect(
+        voidPurchase({ id: storePaid, reason: "entry_error", comment: null, refundAccountId: null }, null, t.db),
+      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(
+        voidPurchase({ id: storePaid, reason: "entry_error", comment: null, refundAccountId: vanessa }, null, t.db),
+      ).rejects.toBeInstanceOf(ValidationError);
+
+      const partnerOnly = await register(variant, [{ source: "partner", payerId: vanessa, amount: cents(20000) }]);
+      await voidPurchase(
+        { id: partnerOnly, reason: "other", comment: "Se cargó dos veces", refundAccountId: null },
+        null,
+        t.db,
+      );
+      expect((await getPurchase(partnerOnly, t.db)).header.refundAccountName).toBeNull();
+
+      await expect(
+        voidPurchase(
+          { id: "00000000-0000-4000-8000-000000000000", reason: "entry_error", comment: null, refundAccountId: null },
+          null,
+          t.db,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("la base exige un motivo conocido y comentario con «Otro»", async () => {
+      const variant = await createVariant(t.client);
+      const id = await register(variant, [{ source: "partner", payerId: vanessa, amount: cents(20000) }]);
+      await expect(
+        t.client.query(
+          "UPDATE purchases SET status = 'voided', voided_at = now(), void_reason = 'otro' WHERE id = $1",
+          [id],
+        ),
+      ).rejects.toThrow("purchases_void_reason_known");
+      await expect(
+        t.client.query(
+          "UPDATE purchases SET status = 'voided', voided_at = now(), void_reason = 'other' WHERE id = $1",
+          [id],
+        ),
+      ).rejects.toThrow("purchases_void_other_needs_comment");
+    });
   });
 });

@@ -31,7 +31,7 @@ describe("servicio de proveedores", () => {
     await editSupplier(andina.id, { ...empty, name: "Distribuidora Andina", phone: "70712345" }, t.db);
     await t.client.query("INSERT INTO purchases (supplier_id, purchase_date) VALUES ($1, CURRENT_DATE)", [andina.id]);
     await t.client.query(
-      "INSERT INTO purchases (supplier_id, purchase_date, status, voided_at) VALUES ($1, CURRENT_DATE, 'voided', now())",
+      "INSERT INTO purchases (supplier_id, purchase_date, status, voided_at, void_reason) VALUES ($1, CURRENT_DATE, 'voided', now(), 'entry_error')",
       [andina.id],
     );
 

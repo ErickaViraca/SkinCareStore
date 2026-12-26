@@ -1,10 +1,12 @@
 import "server-only";
 
 import { parseDbMoney } from "@/domain/money";
+import { storePaidAmount, voidBlockReason } from "@/domain/purchase";
 import {
   type PurchaseDetailDto,
   type PurchaseFormOptionsDto,
   type PurchaseListItemDto,
+  VOID_REASONS,
 } from "@/server/dto/purchases.dto";
 import {
   type PayerRow,
@@ -29,11 +31,19 @@ export function toPurchaseListItemDto(row: PurchaseListRow): PurchaseListItemDto
 }
 
 export function toPurchaseDetailDto({ header, lots, payments }: PurchaseDetail): PurchaseDetailDto {
+  const paid = payments.map((payment) => ({ source: payment.source, amount: parseDbMoney(payment.amountBs) }));
   return {
     ...toPurchaseListItemDto(header),
     shippingCents: parseDbMoney(header.shippingCostBs),
     notes: header.notes,
-    voidReason: header.voidReason,
+    voidReason: VOID_REASONS.find((reason) => reason === header.voidReason) ?? null,
+    voidComment: header.voidComment,
+    refundAccountName: header.refundAccountName,
+    storePaidCents: storePaidAmount(paid),
+    voidBlockedReason:
+      header.status === "voided"
+        ? null
+        : voidBlockReason(lots.map((lot) => ({ received: lot.quantity + lot.freeQuantity, remaining: lot.remaining }))),
     lots: lots.map((lot) => ({
       id: lot.id,
       productId: lot.productId,

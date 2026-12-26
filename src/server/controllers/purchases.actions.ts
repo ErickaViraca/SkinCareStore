@@ -2,10 +2,10 @@
 
 import { refresh } from "next/cache";
 
-import { registerPurchaseSchema } from "@/server/dto/purchases.dto";
+import { registerPurchaseSchema, voidPurchaseSchema } from "@/server/dto/purchases.dto";
 import { parseOrThrow } from "@/server/dto/validation";
 import { createLogger } from "@/server/logger/logger";
-import { type RegisteredPurchase, registerPurchase } from "@/server/services/purchases.service";
+import { type RegisteredPurchase, registerPurchase, voidPurchase } from "@/server/services/purchases.service";
 
 import { type ActionResult, runAction } from "./action-result";
 import { requireAdminSession } from "./session.controller";
@@ -20,5 +20,14 @@ export async function registerPurchaseAction(input: unknown): Promise<ActionResu
     const purchase = await registerPurchase(parseOrThrow(registerPurchaseSchema, input), admin.id);
     refresh();
     return purchase;
+  });
+}
+
+export async function voidPurchaseAction(input: unknown): Promise<ActionResult<null>> {
+  return runAction(logger, "voidPurchase", async () => {
+    const admin = await requireAdminSession();
+    await voidPurchase(parseOrThrow(voidPurchaseSchema, input), admin.id);
+    refresh();
+    return null;
   });
 }

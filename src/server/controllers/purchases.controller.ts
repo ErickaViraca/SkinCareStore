@@ -14,7 +14,12 @@ import {
   toPurchaseFormOptionsDto,
   toPurchaseListItemDto,
 } from "@/server/mappers/purchases.mapper";
-import { getPurchase, getPurchaseFormOptions, getPurchases } from "@/server/services/purchases.service";
+import {
+  getMoneyAccounts,
+  getPurchase,
+  getPurchaseFormOptions,
+  getPurchases,
+} from "@/server/services/purchases.service";
 import { listSuppliers } from "@/server/services/suppliers.service";
 
 import { requireAdmin } from "./session.controller";
@@ -43,4 +48,10 @@ export async function loadPurchaseFormOptions(): Promise<PurchaseFormOptionsDto>
   await requireAdmin();
   const [suppliers, { variants, payers }] = await Promise.all([listSuppliers(), getPurchaseFormOptions()]);
   return toPurchaseFormOptionsDto(suppliers, variants, payers);
+}
+
+/** Caja y Banco, para elegir a dónde vuelve el dinero al anular. */
+export async function loadMoneyAccounts(): Promise<{ id: string; name: string }[]> {
+  await requireAdmin();
+  return (await getMoneyAccounts()).map(({ id, name }) => ({ id, name }));
 }

@@ -4,7 +4,8 @@ import { PurchaseDetail } from "@/components/purchases/purchase-detail";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatIsoDate } from "@/lib/dates";
-import { loadPurchase } from "@/server/controllers/purchases.controller";
+import { voidPurchaseAction } from "@/server/controllers/purchases.actions";
+import { loadMoneyAccounts, loadPurchase } from "@/server/controllers/purchases.controller";
 
 export const metadata = { title: "Compra · Soleil" };
 
@@ -21,12 +22,12 @@ async function PurchaseSection({
   searchParams,
 }: Readonly<PageProps<"/compras/[id]">>): Promise<React.JSX.Element> {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const purchase = await loadPurchase(id);
+  const [purchase, accounts] = await Promise.all([loadPurchase(id), loadMoneyAccounts()]);
   const raised = Number(typeof query.precios === "string" ? query.precios : 0) || 0;
   return (
     <>
       <PageHeader title={purchase.supplierName} subtitle={`Compras › ${formatIsoDate(purchase.purchaseDate)}`} />
-      <PurchaseDetail purchase={purchase} raised={raised} />
+      <PurchaseDetail purchase={purchase} raised={raised} accounts={accounts} voidAction={voidPurchaseAction} />
     </>
   );
 }

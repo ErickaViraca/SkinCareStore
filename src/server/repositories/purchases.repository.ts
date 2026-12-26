@@ -233,6 +233,8 @@ interface PurchaseDetailRow extends PurchaseListRow {
   readonly shippingCostBs: string;
   readonly notes: string | null;
   readonly voidReason: string | null;
+  readonly voidComment: string | null;
+  readonly refundAccountName: string | null;
   readonly createdAt: Date;
 }
 
@@ -247,6 +249,8 @@ interface PurchaseLotRow extends Omit<PurchasableVariantRow, "id"> {
   readonly landedUnitCostBs: string;
   readonly lotCode: string | null;
   readonly expiresOn: string | null;
+  /** Unidades de este lote que siguen en el stock. */
+  readonly remaining: number;
 }
 
 interface PurchasePaymentRow {
@@ -259,6 +263,44 @@ export interface PurchaseDetail {
   readonly header: PurchaseDetailRow;
   readonly lots: PurchaseLotRow[];
   readonly payments: PurchasePaymentRow[];
+}
+
+function findPurchaseLots(db: Database, id: string): Promise<PurchaseLotRow[]> {
+  return db
+    .select({
+      ...variantColumns,
+      id: lots.id,
+      variantId: lots.variantId,
+      productId: products.id,
+      quantity: lots.quantity,
+      freeQuantity: lots.freeQuantity,
+      isGift: lots.isGift,
+      unitPriceBs: lots.unitPriceBs,
+      landedUnitCostBs: lots.landedUnitCostBs,
+      lotCode: lots.lotCode,
+      expiresOn: lots.expiresOn,
+      remaining: sql<number>`(SELECT COALESCE(SUM(sm.quantity), 0)::integer FROM ${stockMovements} sm WHERE sm.lot_id = ${lots.id})`,
+    })
+    .from(lots)
+    .innerJoin(productVariants, eq(productVariants.id, lots.variantId))
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .innerJoin(brands, eq(brands.id, products.brandId))
+    .where(eq(lots.purchaseId, id))
+    .orderBy(asc(brands.name), asc(products.name), asc(productVariants.sku), asc(lots.expiresOn));
+}
+
+function findPurchasePayments(db: Database, id: string): Promise<PurchasePaymentRow[]> {
+  return db
+    .select({
+      source: purchasePayments.source,
+      payerName: sql<string>`COALESCE(${moneyAccounts.name}, ${partners.name})`,
+      amountBs: purchasePayments.amountBs,
+    })
+    .from(purchasePayments)
+    .leftJoin(moneyAccounts, eq(moneyAccounts.id, purchasePayments.accountId))
+    .leftJoin(partners, eq(partners.id, purchasePayments.partnerId))
+    .where(eq(purchasePayments.purchaseId, id))
+    .orderBy(asc(purchasePayments.source), desc(purchasePayments.amountBs));
 }
 
 /** Una compra con sus lotes y pagos, o `null` si no existe. */
@@ -277,49 +319,125 @@ export async function findPurchaseDetail(db: Database, id: string): Promise<Purc
         shippingCostBs: purchases.shippingCostBs,
         notes: purchases.notes,
         voidReason: purchases.voidReason,
+        voidComment: purchases.voidComment,
+        refundAccountName: moneyAccounts.name,
         createdAt: purchases.createdAt,
       })
       .from(purchases)
       .innerJoin(suppliers, eq(suppliers.id, purchases.supplierId))
       .leftJoin(lots, eq(lots.purchaseId, purchases.id))
+      .leftJoin(moneyAccounts, eq(moneyAccounts.id, purchases.refundAccountId))
       .where(eq(purchases.id, id))
-      .groupBy(purchases.id, suppliers.name);
+      .groupBy(purchases.id, suppliers.name, moneyAccounts.name);
     const header = headers[0];
     if (!header) return null;
 
+    return { header, lots: await findPurchaseLots(db, id), payments: await findPurchasePayments(db, id) };
+  });
+}
+
+// ── Anulación ────────────────────────────────────────────────────────────────
+
+export interface PurchaseForVoid {
+  readonly status: "registered" | "voided";
+  readonly lots: readonly {
+    readonly id: string;
+    readonly variantId: string;
+    readonly received: number;
+    readonly remaining: number;
+  }[];
+  readonly payments: readonly { readonly source: "account" | "partner"; readonly amountBs: string }[];
+}
+
+/**
+ * Lee la compra para anularla y **bloquea** la compra y sus lotes hasta el fin
+ * de la transacción: así una venta simultánea no puede tomar esas unidades.
+ */
+export async function lockPurchaseForVoid(db: Database, id: string): Promise<PurchaseForVoid | null> {
+  return run("lockForVoid", async () => {
+    const headers = await db
+      .select({ status: purchases.status })
+      .from(purchases)
+      .where(eq(purchases.id, id))
+      .for("update");
+    const header = headers[0];
+    if (!header) return null;
+    // FOR UPDATE no se puede usar con GROUP BY: primero se bloquean los lotes y después se suman sus movimientos.
+    await db.select({ id: lots.id }).from(lots).where(eq(lots.purchaseId, id)).for("update");
     const lotRows = await db
       .select({
-        ...variantColumns,
         id: lots.id,
         variantId: lots.variantId,
-        productId: products.id,
-        quantity: lots.quantity,
-        freeQuantity: lots.freeQuantity,
-        isGift: lots.isGift,
-        unitPriceBs: lots.unitPriceBs,
-        landedUnitCostBs: lots.landedUnitCostBs,
-        lotCode: lots.lotCode,
-        expiresOn: lots.expiresOn,
+        received: sql<number>`(${lots.quantity} + ${lots.freeQuantity})::integer`,
+        remaining: sql<number>`COALESCE(SUM(${stockMovements.quantity}), 0)::integer`,
       })
       .from(lots)
-      .innerJoin(productVariants, eq(productVariants.id, lots.variantId))
-      .innerJoin(products, eq(products.id, productVariants.productId))
-      .innerJoin(brands, eq(brands.id, products.brandId))
+      .leftJoin(stockMovements, eq(stockMovements.lotId, lots.id))
       .where(eq(lots.purchaseId, id))
-      .orderBy(asc(brands.name), asc(products.name), asc(productVariants.sku), asc(lots.expiresOn));
-
+      .groupBy(lots.id);
     const payments = await db
-      .select({
-        source: purchasePayments.source,
-        payerName: sql<string>`COALESCE(${moneyAccounts.name}, ${partners.name})`,
-        amountBs: purchasePayments.amountBs,
-      })
+      .select({ source: purchasePayments.source, amountBs: purchasePayments.amountBs })
       .from(purchasePayments)
-      .leftJoin(moneyAccounts, eq(moneyAccounts.id, purchasePayments.accountId))
-      .leftJoin(partners, eq(partners.id, purchasePayments.partnerId))
-      .where(eq(purchasePayments.purchaseId, id))
-      .orderBy(asc(purchasePayments.source), desc(purchasePayments.amountBs));
+      .where(eq(purchasePayments.purchaseId, id));
+    return { status: header.status, lots: lotRows, payments };
+  });
+}
 
-    return { header, lots: lotRows, payments };
+export interface VoidValues {
+  readonly reason: "not_arrived" | "entry_error" | "other";
+  readonly comment: string | null;
+  readonly refundAccountId: string | null;
+  /** Lo que había puesto la tienda; vuelve a `refundAccountId`. "0.00" si no puso nada. */
+  readonly refundBs: string;
+  readonly createdBy: string | null;
+}
+
+/**
+ * Anula la compra: saca del stock sus unidades, devuelve a la cuenta elegida
+ * lo que puso la tienda y anula los aportes de las socias (§4.1, §4.10).
+ */
+export async function voidPurchaseRecords(
+  db: Database,
+  id: string,
+  lotsToRemove: PurchaseForVoid["lots"],
+  values: VoidValues,
+): Promise<void> {
+  await run("void", async () => {
+    const now = new Date();
+    await db
+      .update(purchases)
+      .set({
+        status: "voided",
+        voidedAt: now,
+        voidReason: values.reason,
+        voidComment: values.comment,
+        refundAccountId: values.refundAccountId,
+      })
+      .where(eq(purchases.id, id));
+    for (const lot of lotsToRemove) {
+      if (lot.remaining === 0) continue;
+      await db.insert(stockMovements).values({
+        variantId: lot.variantId,
+        lotId: lot.id,
+        quantity: -lot.remaining,
+        type: "purchase_void",
+        purchaseId: id,
+        createdBy: values.createdBy,
+      });
+    }
+    if (values.refundAccountId && values.refundBs !== "0.00") {
+      await db.insert(moneyMovements).values({
+        accountId: values.refundAccountId,
+        amountBs: values.refundBs,
+        type: "purchase_void",
+        purchaseId: id,
+        note: "Devolución de una compra anulada",
+        createdBy: values.createdBy,
+      });
+    }
+    await db
+      .update(capitalMovements)
+      .set({ status: "voided", voidedAt: now })
+      .where(and(eq(capitalMovements.purchaseId, id), eq(capitalMovements.status, "active")));
   });
 }

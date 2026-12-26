@@ -150,7 +150,13 @@ interface PurchaseLotDto {
 export interface PurchaseDetailDto extends PurchaseListItemDto {
   readonly shippingCents: Cents;
   readonly notes: string | null;
-  readonly voidReason: string | null;
+  readonly voidReason: VoidReason | null;
+  readonly voidComment: string | null;
+  readonly refundAccountName: string | null;
+  /** Lo que puso la tienda (Caja y Banco): lo que vuelve a una cuenta al anular. */
+  readonly storePaidCents: Cents;
+  /** Por qué no se puede anular, o `null` si se puede (o si ya está anulada). */
+  readonly voidBlockedReason: string | null;
   readonly lots: readonly PurchaseLotDto[];
   readonly payments: readonly {
     readonly source: "account" | "partner";
@@ -175,3 +181,24 @@ export interface PurchaseFormOptionsDto {
   >[];
   readonly payers: readonly { readonly id: string; readonly name: string; readonly source: "account" | "partner" }[];
 }
+
+/** Motivos para anular una compra (decisión 49). */
+export const VOID_REASONS = ["not_arrived", "entry_error", "other"] as const;
+type VoidReason = (typeof VOID_REASONS)[number];
+
+export const voidPurchaseSchema = z
+  .object({
+    id: idSchema,
+    reason: z.enum(VOID_REASONS, { error: "Elige el motivo." }),
+    comment: optionalText(500),
+    refundAccountId: z
+      .union([idSchema, z.literal("")])
+      .nullish()
+      .transform((value) => value || null),
+  })
+  .superRefine((input, context) => {
+    if (input.reason === "other" && input.comment === null) {
+      context.addIssue({ code: "custom", path: ["comment"], message: "Cuenta qué pasó." });
+    }
+  });
+export type VoidPurchaseInput = z.output<typeof voidPurchaseSchema>;
