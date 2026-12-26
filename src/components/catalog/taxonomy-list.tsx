@@ -48,6 +48,19 @@ export interface TaxonomyListLabels {
   readonly emptyDescription: string;
   /** Encabezado de la columna de detalle; sin él, la columna no se muestra. */
   readonly detailHeader?: string;
+  /** Género de `noun`, para "Ninguna/Ninguno", "Archivada/Archivado" y "Nueva/Nuevo". Por defecto, femenino. */
+  readonly gender?: "f" | "m";
+  /** Qué cuenta la columna de números. Por defecto, productos. */
+  readonly count?: { readonly header: string; readonly one: string; readonly many: string };
+}
+
+const PRODUCT_COUNT = { header: "Productos", one: "producto", many: "productos" } as const;
+
+/** Palabras que cambian con el género del sustantivo. */
+function wordsFor(labels: TaxonomyListLabels): { none: string; archived: string; new: string } {
+  return labels.gender === "m"
+    ? { none: "Ninguno", archived: "Archivado", new: "Nuevo" }
+    : { none: "Ninguna", archived: "Archivada", new: "Nueva" };
 }
 
 export interface TaxonomyRowActions {
@@ -64,7 +77,7 @@ interface TaxonomyListProps {
 }
 
 /**
- * Lista de marcas o de categorías con buscador y "Ver archivadas".
+ * Lista de marcas, categorías o proveedores con buscador y "Ver archivadas".
  * Computadora: tabla. Celular: tarjetas y botón flotante "+ Nueva"
  * (docs/UI.md, lista de productos). Patrón: **Composición**: no sabe qué es
  * una marca; recibe filas, textos y acciones.
@@ -81,7 +94,7 @@ export function TaxonomyList({ rows, labels, actions }: TaxonomyListProps): Reac
         <SearchField value={query} onChange={setQuery} placeholder={labels.searchPlaceholder} />
         <FormControlLabel
           control={<Switch checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />}
-          label={`Ver archivadas (${archivedCount})`}
+          label={`Ver ${wordsFor(labels).archived.toLowerCase()}s (${archivedCount})`}
         />
         <Button
           variant="contained"
@@ -96,12 +109,16 @@ export function TaxonomyList({ rows, labels, actions }: TaxonomyListProps): Reac
       {visible.length === 0 ? (
         <EmptyState
           title={rows.length === 0 ? labels.emptyTitle : "Sin resultados"}
-          description={rows.length === 0 ? labels.emptyDescription : `Ninguna ${labels.noun} coincide con la búsqueda.`}
+          description={
+            rows.length === 0
+              ? labels.emptyDescription
+              : `${wordsFor(labels).none} ${labels.noun} coincide con la búsqueda.`
+          }
         />
       ) : (
         <>
           <DesktopTable rows={visible} labels={labels} actions={actions} />
-          <MobileCards rows={visible} actions={actions} />
+          <MobileCards rows={visible} labels={labels} actions={actions} />
         </>
       )}
 
@@ -112,7 +129,7 @@ export function TaxonomyList({ rows, labels, actions }: TaxonomyListProps): Reac
         sx={{ display: { md: "none" }, position: "fixed", right: 16, bottom: 80 }}
       >
         <AddOutlined sx={{ mr: 0.5 }} />
-        Nueva
+        {wordsFor(labels).new}
       </Fab>
     </Stack>
   );
@@ -126,7 +143,7 @@ function DesktopTable({ rows, labels, actions }: TaxonomyListProps): React.JSX.E
           <TableRow>
             <TableCell>Nombre</TableCell>
             {labels.detailHeader && <TableCell>{labels.detailHeader}</TableCell>}
-            <TableCell align="right">Productos</TableCell>
+            <TableCell align="right">{(labels.count ?? PRODUCT_COUNT).header}</TableCell>
             <TableCell align="right">Acciones</TableCell>
           </TableRow>
         </TableHead>
@@ -134,7 +151,7 @@ function DesktopTable({ rows, labels, actions }: TaxonomyListProps): React.JSX.E
           {rows.map((row) => (
             <TableRow key={row.id} hover>
               <TableCell sx={{ pl: row.indent ? 6 : 2 }}>
-                <RowName row={row} />
+                <RowName row={row} archivedLabel={wordsFor(labels).archived} />
               </TableCell>
               {labels.detailHeader && <TableCell sx={{ color: "text.secondary" }}>{row.detail ?? "—"}</TableCell>}
               <TableCell align="right">{row.productCount}</TableCell>
@@ -149,16 +166,17 @@ function DesktopTable({ rows, labels, actions }: TaxonomyListProps): React.JSX.E
   );
 }
 
-function MobileCards({ rows, actions }: Omit<TaxonomyListProps, "labels">): React.JSX.Element {
+function MobileCards({ rows, labels, actions }: TaxonomyListProps): React.JSX.Element {
+  const counted = labels.count ?? PRODUCT_COUNT;
   return (
     <Stack spacing={1.5} useFlexGap sx={{ display: { md: "none" } }}>
       {rows.map((row) => (
         <Card key={row.id} sx={{ px: 2, py: 1.5, ml: row.indent ? 3 : 0, display: "flex", alignItems: "center" }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <RowName row={row} />
+            <RowName row={row} archivedLabel={wordsFor(labels).archived} />
             <Typography variant="body2" color="text.secondary">
               {row.detail ? `${row.detail} · ` : ""}
-              {row.productCount} {row.productCount === 1 ? "producto" : "productos"}
+              {row.productCount} {row.productCount === 1 ? counted.one : counted.many}
             </Typography>
           </Box>
           <RowActions row={row} actions={actions} />
@@ -168,7 +186,13 @@ function MobileCards({ rows, actions }: Omit<TaxonomyListProps, "labels">): Reac
   );
 }
 
-function RowName({ row }: { readonly row: TaxonomyRow }): React.JSX.Element {
+function RowName({
+  row,
+  archivedLabel,
+}: {
+  readonly row: TaxonomyRow;
+  readonly archivedLabel: string;
+}): React.JSX.Element {
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
       <Typography
@@ -179,7 +203,7 @@ function RowName({ row }: { readonly row: TaxonomyRow }): React.JSX.Element {
       >
         {row.name}
       </Typography>
-      {row.archived && <StatusChip label="Archivada" />}
+      {row.archived && <StatusChip label={archivedLabel} />}
     </Box>
   );
 }

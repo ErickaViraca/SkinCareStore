@@ -40,4 +40,13 @@ describe("duplicateNameMessage", () => {
   it("sin choque no hay mensaje", () => {
     expect(duplicateNameMessage("categoría", "Sérums", BRANDS)).toBeNull();
   });
+
+  it("con sustantivo masculino usa el artículo y el género correctos", () => {
+    expect(duplicateNameMessage({ word: "proveedor", gender: "m" }, "Avene", BRANDS)).toBe(
+      "Ya existe el proveedor archivado “Avène”. Reactívalo en vez de crear otro.",
+    );
+    expect(duplicateNameMessage({ word: "proveedor", gender: "m" }, "isdin", BRANDS)).toBe(
+      "Ya existe el proveedor “ISDIN”.",
+    );
+  });
 });

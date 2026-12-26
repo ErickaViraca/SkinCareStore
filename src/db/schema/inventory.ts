@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { productVariants } from "./catalog";
 import { createdAt, id, money, timestampTz, updatedAt } from "./columns";
@@ -8,17 +8,26 @@ import { moneyAccounts, partners } from "./money";
 import { adminUsers } from "./settings";
 
 /** Proveedores (§3.3). */
-export const suppliers = pgTable("suppliers", {
-  id: id(),
-  name: text("name").notNull(),
-  city: text("city"),
-  contactName: text("contact_name"),
-  phone: text("phone"),
-  notes: text("notes"),
-  active: boolean("active").notNull().default(true),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    city: text("city"),
+    contactName: text("contact_name"),
+    phone: text("phone"),
+    notes: text("notes"),
+    // Archivado = inactivo: deja de ofrecerse al registrar compras; su historial se conserva.
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    // Un mismo proveedor no se repite, aunque cambien las mayúsculas o los espacios.
+    uniqueIndex("suppliers_name_unique").on(sql`lower(btrim(${table.name}))`),
+    check("suppliers_name_not_blank", sql`btrim(${table.name}) <> ''`),
+  ],
+);
 
 /** Compras: cabecera con proveedor, factura y envío (§3.3). Se anulan, no se borran. */
 export const purchases = pgTable(

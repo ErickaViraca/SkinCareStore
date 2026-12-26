@@ -22,16 +22,22 @@ export function findNameConflict<T extends NamedItem>(
   return items.find((item) => item.id !== excludeId && slugify(item.name) === slug);
 }
 
+/** Sustantivo del aviso: "marca" (femenino) o, si es masculino, `{ word: "proveedor", gender: "m" }`. */
+type Noun = string | { readonly word: string; readonly gender: "f" | "m" };
+
 /** Mensaje para la usuaria, o `null` si el nombre está libre. */
 export function duplicateNameMessage(
-  noun: string,
+  noun: Noun,
   name: string,
   items: readonly NamedItem[],
   excludeId?: string,
 ): string | null {
   const conflict = findNameConflict(name, items, excludeId);
   if (!conflict) return null;
+  const { word, gender } = typeof noun === "string" ? { word: noun, gender: "f" } : noun;
+  const [article, archived, pronoun, other] =
+    gender === "m" ? ["el", "archivado", "lo", "otro"] : ["la", "archivada", "la", "otra"];
   return conflict.archived
-    ? `Ya existe la ${noun} archivada “${conflict.name}”. Reactívala en vez de crear otra.`
-    : `Ya existe la ${noun} “${conflict.name}”.`;
+    ? `Ya existe ${article} ${word} ${archived} “${conflict.name}”. Reactíva${pronoun} en vez de crear ${other}.`
+    : `Ya existe ${article} ${word} “${conflict.name}”.`;
 }
