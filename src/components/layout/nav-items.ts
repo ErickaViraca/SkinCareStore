@@ -5,6 +5,7 @@ import EventBusyOutlined from "@mui/icons-material/EventBusyOutlined";
 import HomeOutlined from "@mui/icons-material/HomeOutlined";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import LocalMallOutlined from "@mui/icons-material/LocalMallOutlined";
+import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import MenuOutlined from "@mui/icons-material/MenuOutlined";
 import PeopleAltOutlined from "@mui/icons-material/PeopleAltOutlined";
 import PointOfSaleOutlined from "@mui/icons-material/PointOfSaleOutlined";
@@ -37,6 +38,7 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
     { href: "/productos", label: "Productos", icon: SpaOutlined, available: true },
     { href: "/catalogo", label: "Marcas y categorías", icon: CategoryOutlined, available: true },
     { href: "/compras", label: "Compras", icon: ShoppingCartOutlined, available: false },
+    { href: "/proveedores", label: "Proveedores", icon: LocalShippingOutlined, available: true },
     { href: "/inventario", label: "Inventario", icon: WarehouseOutlined, available: false },
     { href: "/por-vencer", label: "Por vencer y ofertas", icon: EventBusyOutlined, available: false },
   ],
