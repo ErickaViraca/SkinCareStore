@@ -11,7 +11,7 @@ export const metadata = { title: "Nuevo producto · Soleil" };
 export default function NewProductPage(): React.JSX.Element {
   return (
     <>
-      <PageHeader title="Nuevo producto" subtitle="Los datos del producto y su primera variante." />
+      <PageHeader title="Nuevo producto" subtitle="Los datos del producto y sus variantes." />
       <Suspense fallback={<ListSkeleton rows={3} />}>
         <NewProductSection />
       </Suspense>

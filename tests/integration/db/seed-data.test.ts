@@ -13,18 +13,24 @@ describe("migraciones y datos iniciales", () => {
     await t.close();
   });
 
-  it("crea la configuración con margen 25%, stock mínimo 2 y escalones 6/3/2 meses", async () => {
+  it("crea la configuración con margen “el mayor entre 20% y 50 Bs”, stock mínimo 2 y escalones 6/3/2 meses", async () => {
     const { rows } = await t.client.query<{
       store_name: string;
+      default_margin_mode: string;
       default_margin_pct: string;
+      default_margin_fixed_bs: string;
       default_min_stock: number;
       expiry_tiers: unknown;
-    }>("SELECT store_name, default_margin_pct, default_min_stock, expiry_tiers FROM settings");
+    }>(
+      "SELECT store_name, default_margin_mode, default_margin_pct, default_margin_fixed_bs, default_min_stock, expiry_tiers FROM settings",
+    );
 
     expect(rows).toEqual([
       {
         store_name: "Soleil",
-        default_margin_pct: "25.00",
+        default_margin_mode: "max",
+        default_margin_pct: "20.00",
+        default_margin_fixed_bs: "50.00",
         default_min_stock: 2,
         expiry_tiers: [
           { months: 6, discountPct: 10 },

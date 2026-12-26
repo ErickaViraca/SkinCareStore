@@ -13,6 +13,7 @@ import {
 import { Ratio } from "@/domain/ratio";
 
 const STORE_PCT = parsePercent("25");
+const STORE = { mode: "pct", pct: STORE_PCT, fixed: cents(0) } as const;
 const pct = (text: string): MarginPolicy => ({ mode: "pct", pct: parsePercent(text) });
 
 describe("parsePercent", () => {
@@ -31,35 +32,48 @@ describe("parsePercent", () => {
 });
 
 describe("resolveMarginPolicy", () => {
+  it("sin modo propio usa el margen de la tienda completo: su modo, porcentaje y monto", () => {
+    const store = { mode: "max", pct: parsePercent("20"), fixed: cents(5000) } as const;
+    expect(resolveMarginPolicy({ marginMode: null, marginPct: null, marginFixed: null }, store)).toEqual({
+      mode: "max",
+      pct: parsePercent("20"),
+      fixed: 5000,
+    });
+    expect(
+      resolveMarginPolicy({ marginMode: null, marginPct: null, marginFixed: null }, { ...store, mode: "fixed" }),
+    ).toEqual({ mode: "fixed", fixed: 5000 });
+  });
+
+  it("el mayor entre 20% y 50 Bs: costo 205 → 255; costo 586 → 705", () => {
+    const policy = { mode: "max", pct: parsePercent("20"), fixed: cents(5000) } as const;
+    expect(calculateMinimumPrice(Ratio.of(20500), policy)).toBe(25500);
+    expect(calculateMinimumPrice(Ratio.of(58600), policy)).toBe(70500);
+  });
+
   it("sin modo propio usa el porcentaje de la tienda, aunque la variante tenga uno cargado", () => {
-    const policy = resolveMarginPolicy(
-      { marginMode: null, marginPct: parsePercent("40"), marginFixed: null },
-      STORE_PCT,
-    );
+    const policy = resolveMarginPolicy({ marginMode: null, marginPct: parsePercent("40"), marginFixed: null }, STORE);
 
     expect(policy).toEqual({ mode: "pct", pct: STORE_PCT });
   });
 
   it("modo porcentaje: el de la variante o, si falta, el de la tienda", () => {
-    expect(
-      resolveMarginPolicy({ marginMode: "pct", marginPct: parsePercent("30"), marginFixed: null }, STORE_PCT),
-    ).toEqual(pct("30"));
-    expect(resolveMarginPolicy({ marginMode: "pct", marginPct: null, marginFixed: null }, STORE_PCT)).toEqual(
-      pct("25"),
+    expect(resolveMarginPolicy({ marginMode: "pct", marginPct: parsePercent("30"), marginFixed: null }, STORE)).toEqual(
+      pct("30"),
     );
+    expect(resolveMarginPolicy({ marginMode: "pct", marginPct: null, marginFixed: null }, STORE)).toEqual(pct("25"));
   });
 
   it("modos fijo y mayor necesitan el monto fijo", () => {
-    expect(resolveMarginPolicy({ marginMode: "fixed", marginPct: null, marginFixed: cents(5000) }, STORE_PCT)).toEqual({
+    expect(resolveMarginPolicy({ marginMode: "fixed", marginPct: null, marginFixed: cents(5000) }, STORE)).toEqual({
       mode: "fixed",
       fixed: 5000,
     });
-    expect(resolveMarginPolicy({ marginMode: "max", marginPct: null, marginFixed: cents(5000) }, STORE_PCT)).toEqual({
+    expect(resolveMarginPolicy({ marginMode: "max", marginPct: null, marginFixed: cents(5000) }, STORE)).toEqual({
       mode: "max",
       pct: STORE_PCT,
       fixed: 5000,
     });
-    expect(() => resolveMarginPolicy({ marginMode: "fixed", marginPct: null, marginFixed: null }, STORE_PCT)).toThrow(
+    expect(() => resolveMarginPolicy({ marginMode: "fixed", marginPct: null, marginFixed: null }, STORE)).toThrow(
       RangeError,
     );
   });
