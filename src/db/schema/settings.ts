@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, integer, jsonb, numeric, pgTable, smallint, text, uuid } from "drizzle-orm/pg-core";
 
-import { createdAt, updatedAt } from "./columns";
+import { createdAt, money, updatedAt } from "./columns";
+import { marginModeEnum } from "./enums";
 
 /** Escalón de vencimiento: a cuántos meses de vencer se aplica qué descuento sobre la ganancia (§4.8). */
 export interface ExpiryTier {
@@ -39,7 +40,10 @@ export const settings = pgTable(
     colorAccent: text("color_accent").notNull().default("#839A2D"),
     colorDanger: text("color_danger").notNull().default("#C62828"),
     colorText: text("color_text").notNull().default("#1C1C1A"),
+    // Margen mínimo de la tienda (§4.5): modo, porcentaje y monto fijo. Editable en Configuración.
+    defaultMarginMode: marginModeEnum("default_margin_mode").notNull().default("pct"),
     defaultMarginPct: numeric("default_margin_pct", { precision: 6, scale: 2 }).notNull().default("25"),
+    defaultMarginFixedBs: money("default_margin_fixed_bs").notNull().default("0"),
     defaultMinStock: integer("default_min_stock").notNull().default(2),
     expiryTiers: jsonb("expiry_tiers").$type<ExpiryTier[]>().notNull(),
     updatedAt: updatedAt(),
@@ -47,6 +51,7 @@ export const settings = pgTable(
   (table) => [
     check("settings_single_row", sql`${table.id} = 1`),
     check("settings_default_margin_non_negative", sql`${table.defaultMarginPct} >= 0`),
+    check("settings_default_margin_fixed_non_negative", sql`${table.defaultMarginFixedBs} >= 0`),
     check("settings_default_min_stock_non_negative", sql`${table.defaultMinStock} >= 0`),
     check(
       "settings_colors_are_hex",

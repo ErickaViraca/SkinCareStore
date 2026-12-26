@@ -46,7 +46,7 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
     { href: "/gastos", label: "Gastos", icon: LocalMallOutlined, available: false },
     { href: "/reportes", label: "Reportes", icon: AssessmentOutlined, available: false },
   ],
-  [{ href: "/configuracion", label: "Configuración", icon: SettingsOutlined, available: false }],
+  [{ href: "/configuracion", label: "Configuración", icon: SettingsOutlined, available: true }],
 ];
 
 /** Barra inferior del celular: Inicio, Vender, Productos y Más (abre el menú completo). */

@@ -2,11 +2,11 @@ import "server-only";
 
 import { z } from "zod";
 
-import { type Cents, parseMoneyInput } from "@/domain/money";
 import { SKIN_TYPES, normalizeSkinTypes } from "@/domain/skin-types";
 import { MAX_SKU_LENGTH } from "@/domain/sku";
 import { VARIANT_COLORS, type VariantColor } from "@/domain/variant-color";
 
+import { moneySchema, optionalMoney, optionalPercent } from "./fields.dto";
 import { idSchema } from "./taxonomy.dto";
 
 /** DTO de entrada y salida de productos y variantes (etapa 3c). */
@@ -19,43 +19,6 @@ const optionalText = (max: number): z.ZodType<string | null> =>
     .max(max, `Máximo ${max} caracteres.`)
     .nullish()
     .transform((value) => value || null);
-
-/** Monto escrito en el formulario ("289,90") → centavos. */
-const moneySchema = z.string({ error: "Escribe el monto." }).transform((text, context): Cents => {
-  const amount = parseMoneyInput(text);
-  if (amount === null) {
-    context.addIssue({ code: "custom", message: "Monto inválido. Ejemplo: 289,90" });
-    return z.NEVER;
-  }
-  return amount;
-});
-
-const optionalMoney = z
-  .string()
-  .nullish()
-  .transform((text, context): Cents | null => {
-    if (!text?.trim()) return null;
-    const amount = parseMoneyInput(text);
-    if (amount === null) {
-      context.addIssue({ code: "custom", message: "Monto inválido. Ejemplo: 20,00" });
-      return z.NEVER;
-    }
-    return amount;
-  });
-
-/** Porcentaje de margen ("25" o "25,5") → texto para la base ("25.5"). Vacío → `null`. */
-const optionalPercent = z
-  .string()
-  .nullish()
-  .transform((text, context): string | null => {
-    const value = text?.trim() ?? "";
-    if (value === "") return null;
-    if (!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(value)) {
-      context.addIssue({ code: "custom", message: "Porcentaje inválido. Ejemplo: 25" });
-      return z.NEVER;
-    }
-    return value.replace(",", ".");
-  });
 
 /** Stock mínimo: vacío → `null` (usa el de la tienda). */
 const optionalStock = z

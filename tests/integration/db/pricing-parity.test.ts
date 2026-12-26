@@ -4,7 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { calculateAverageCost } from "@/domain/costing";
 import { type Cents, cents, parseDbMoney } from "@/domain/money";
 import { roundMinimumPrice } from "@/domain/price-rounding";
-import { type MarginMode, calculateMinimumPrice, parsePercent, resolveMarginPolicy } from "@/domain/pricing";
+import {
+  type MarginMode,
+  type StoreMarginSettings,
+  calculateMinimumPrice,
+  parsePercent,
+  resolveMarginPolicy,
+} from "@/domain/pricing";
 import { Ratio } from "@/domain/ratio";
 
 import { createLotWithStock, createVariant } from "../../helpers/fixtures";
@@ -49,6 +55,11 @@ describe("paridad del precio mínimo entre TypeScript y SQL", () => {
       costCents: fc.integer({ min: 100, max: 500_000 }),
       expired: fc.boolean(),
     });
+    const storeArbitrary = fc.record({
+      mode: fc.constantFrom<MarginMode>("pct", "fixed", "max"),
+      pct: fc.integer({ min: 0, max: 20_000 }),
+      fixedCents: fc.integer({ min: 0, max: 50_000 }),
+    });
     const marginArbitrary = fc.record({
       mode: fc.constantFrom<MarginMode | null>(null, "pct", "fixed", "max"),
       pct: fc.option(fc.integer({ min: 0, max: 20_000 }), { nil: null }),
@@ -60,7 +71,12 @@ describe("paridad del precio mínimo entre TypeScript y SQL", () => {
         fc.asyncProperty(
           fc.array(lotArbitrary, { minLength: 1, maxLength: 5 }),
           marginArbitrary,
-          async (lots, margin) => {
+          storeArbitrary,
+          async (lots, margin, store) => {
+            await t.client.query(
+              "UPDATE settings SET default_margin_mode = $1, default_margin_pct = $2, default_margin_fixed_bs = $3",
+              [store.mode, (store.pct / 100).toFixed(2), (store.fixedCents / 100).toFixed(2)],
+            );
             const variantId = await createVariant(t.client, { salePriceBs: "999999.00" });
             const pctText = margin.pct === null ? null : (margin.pct / 100).toFixed(2);
             const fixedText =
@@ -96,6 +112,13 @@ describe("paridad del precio mínimo entre TypeScript y SQL", () => {
   });
 
   describe("la base rechaza precios bajo el mínimo", () => {
+    // El test anterior cambia el margen de la tienda al azar: se vuelve al acordado (20% o 50 Bs).
+    beforeAll(async () => {
+      await t.client.query(
+        "UPDATE settings SET default_margin_mode = 'max', default_margin_pct = 20, default_margin_fixed_bs = 50",
+      );
+    });
+
     it("permite el mínimo o más, y rechaza menos", async () => {
       const variantId = await createVariant(t.client, { salePriceBs: "400.00" });
       await createLotWithStock(t.client, variantId, { quantity: 5, costBs: "200.00" });
@@ -165,7 +188,17 @@ async function minimumPriceFromCode(
       marginPct: margin.pct === null ? null : parsePercent(margin.pct),
       marginFixed: margin.fixed === null ? null : cents(margin.fixed),
     },
-    parsePercent("25"),
+    await storeMarginFromDatabase(t),
   );
   return calculateMinimumPrice(average, policy);
+}
+
+/** Margen de la tienda tal como está en la base (Configuración). */
+async function storeMarginFromDatabase(t: TestDatabase): Promise<StoreMarginSettings> {
+  const { rows } = await t.client.query<{ mode: MarginMode; pct: string; fixed: string }>(
+    "SELECT default_margin_mode AS mode, default_margin_pct AS pct, default_margin_fixed_bs AS fixed FROM settings",
+  );
+  const row = rows[0];
+  if (!row) throw new Error("sin configuración");
+  return { mode: row.mode, pct: parsePercent(row.pct), fixed: parseDbMoney(row.fixed) };
 }

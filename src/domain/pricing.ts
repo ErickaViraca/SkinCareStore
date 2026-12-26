@@ -10,7 +10,7 @@ import { Ratio } from "./ratio";
  * mayor de los dos) es una forma distinta de calcular el precio sin
  * redondear; agregar o cambiar un modo no toca a los demás.
  *
- * Esta lógica también existe en SQL (migración 0004) para que la base
+ * Esta lógica también existe en SQL (migraciones 0005 y 0014) para que la base
  * rechace precios bajo el mínimo. Los tests comparan ambas versiones.
  */
 
@@ -43,18 +43,37 @@ export function parsePercent(text: string): Percent {
   return Ratio.of(BigInt(whole + fraction.padEnd(2, "0")), 10_000n);
 }
 
+/** Margen mínimo de la tienda (Configuración): se usa en las variantes sin margen propio. */
+export interface StoreMarginSettings {
+  readonly mode: MarginMode;
+  readonly pct: Percent;
+  readonly fixed: Cents;
+}
+
+/** Margen de la tienda como política lista para calcular. */
+function storePolicy(store: StoreMarginSettings): MarginPolicy {
+  switch (store.mode) {
+    case "pct":
+      return { mode: "pct", pct: store.pct };
+    case "fixed":
+      return { mode: "fixed", fixed: store.fixed };
+    case "max":
+      return { mode: "max", pct: store.pct, fixed: store.fixed };
+  }
+}
+
 /**
- * Combina los márgenes de la variante con el de la tienda (§3.2):
- * - sin modo propio → porcentaje de la tienda;
+ * Combina los márgenes de la variante con los de la tienda (§3.2):
+ * - sin modo propio → el margen de la tienda (su modo, porcentaje y monto);
  * - "pct" → su porcentaje o, si no tiene, el de la tienda;
  * - "fixed" → su monto fijo (obligatorio);
  * - "max" → su porcentaje (o el de la tienda) y su monto fijo (obligatorio).
  */
-export function resolveMarginPolicy(variant: VariantMarginSettings, storeDefaultPct: Percent): MarginPolicy {
-  const pct = variant.marginPct ?? storeDefaultPct;
+export function resolveMarginPolicy(variant: VariantMarginSettings, store: StoreMarginSettings): MarginPolicy {
+  const pct = variant.marginPct ?? store.pct;
   switch (variant.marginMode) {
     case null:
-      return { mode: "pct", pct: storeDefaultPct };
+      return storePolicy(store);
     case "pct":
       return { mode: "pct", pct };
     case "fixed":

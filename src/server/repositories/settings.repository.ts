@@ -35,3 +35,32 @@ export async function findBranding(db: Database): Promise<BrandingRow | null> {
     .limit(1);
   return rows[0] ?? null;
 }
+
+export interface StoreMarginRow {
+  readonly mode: "pct" | "fixed" | "max";
+  /** Porcentaje como en la base: "20.00". */
+  readonly pct: string;
+  /** Monto como en la base: "50.00". */
+  readonly fixedBs: string;
+}
+
+const marginColumns = {
+  mode: settings.defaultMarginMode,
+  pct: settings.defaultMarginPct,
+  fixedBs: settings.defaultMarginFixedBs,
+};
+
+/** Margen mínimo de la tienda. `null` si todavía no existe la configuración. */
+export async function findStoreMargin(db: Database): Promise<StoreMarginRow | null> {
+  const rows = await db.select(marginColumns).from(settings).limit(1);
+  return rows[0] ?? null;
+}
+
+/** Guarda el margen mínimo de la tienda. Devuelve `null` si no existe la configuración. */
+export async function updateStoreMargin(db: Database, values: StoreMarginRow): Promise<StoreMarginRow | null> {
+  const rows = await db
+    .update(settings)
+    .set({ defaultMarginMode: values.mode, defaultMarginPct: values.pct, defaultMarginFixedBs: values.fixedBs })
+    .returning(marginColumns);
+  return rows[0] ?? null;
+}

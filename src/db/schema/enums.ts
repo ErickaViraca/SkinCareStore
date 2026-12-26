@@ -78,4 +78,4 @@ export const recordStatusEnum = pgEnum("record_status", ["active", "voided"]);
 export const inventoryCountStatusEnum = pgEnum("inventory_count_status", ["open", "closed"]);
 
 /** Motivo de un cambio de precio (§3.2). */
-export const priceChangeReasonEnum = pgEnum("price_change_reason", ["manual", "auto_cost"]);
+export const priceChangeReasonEnum = pgEnum("price_change_reason", ["manual", "auto_cost", "auto_margin"]);

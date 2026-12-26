@@ -72,7 +72,7 @@ docs/         especificación y decisiones
 **settings** (una sola fila, editable desde el panel)
 - Datos de la tienda: nombre, teléfonos, direcciones, redes
 - **Identidad visual** (§4.17): `logo_url` y los colores `color_background`, `color_nav`, `color_primary`, `color_secondary`, `color_accent`, `color_danger`, `color_text`
-- `default_margin_pct` = 25
+- Margen mínimo de la tienda, editable en **Configuración**: `default_margin_mode` = el mayor de los dos, `default_margin_pct` = 20 y `default_margin_fixed_bs` = 50 (decisión 47). Lo usan las variantes sin margen propio.
 - `default_min_stock` = 2
 - `expiry_tiers` — escalones de vencimiento (ver 4.8). Por defecto:
 
@@ -303,7 +303,7 @@ precio de oferta  = costo real del lote + ganancia × (1 − descuento del escal
 | 2 meses | 50% → 30 Bs | 260,00 |
 
 - **Redondeo a 0,10 hacia abajo:** no se aplica la regla 5 / 9,90; se muestra el valor calculado con decimales, para que el descuento se note, redondeado a 0,10 hacia abajo para facilitar el cobro en efectivo (por ejemplo 283,47 → 283,40). Si al redondear quedara por debajo del costo real, se redondea hacia arriba.
-- **Nunca por debajo del costo real.** Es la única excepción al margen mínimo de 25%.
+- **Nunca por debajo del costo real.** Es la única excepción al margen mínimo.
 - La oferta **termina sola** en cualquiera de estos dos casos:
   1. se vendieron todas las unidades de ese lote, o
   2. el lote **llegó a su fecha de vencimiento** sin venderse.
@@ -528,7 +528,7 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
 - **Descuentos manuales y ventas por mayor:** límite de descuento solo sobre la ganancia (nunca debajo del costo real); precios por mayor configurables.
 - **Combos y promociones armadas** (distintas de las ofertas por vencimiento).
 - **Notificaciones** de ofertas a clientas.
-- **Notificaciones internas del panel:** una tabla de avisos (qué pasó, sobre qué, para quién, leído o no) y una campanita con los pendientes; después, correo o WhatsApp. Ejemplos: precio que subió solo, stock bajo, por vencer, pedido nuevo, diferencia de caja. **Se diseña antes de la etapa 4**, donde aparecen los primeros avisos.
+- **Notificaciones internas del panel:** una tabla de avisos (qué pasó, sobre qué, para quién, leído o no) y una campanita con los pendientes; después, correo o WhatsApp. Ejemplos: precio que subió solo, stock bajo, por vencer, pedido nuevo, diferencia de caja. Se diseña más adelante, cuando esté claro cómo debe funcionar; mientras tanto, los avisos se ven en cada ficha (por ejemplo, "precio subido, revisar").
 - **Agente de WhatsApp** que consulta las vistas públicas.
 - **Facturación electrónica.**
 - **Página pública** (repositorio aparte).
@@ -548,7 +548,7 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
 | 6 | Costo real por lote con envío repartido por igual entre unidades y regalos del mismo producto |
 | 7 | Regalos de otro producto: costo 0 y fuera del costo promedio |
 | 8 | Utilidad con el costo real del lote; el costo promedio solo para el precio mínimo |
-| 9 | Precio mínimo = costo promedio + 25% (o fijo, o el mayor), configurable por variante |
+| 9 | Precio mínimo = costo promedio + margen (porcentaje, fijo o el mayor de los dos), configurable para la tienda y por variante (valores en la decisión 47) |
 | 10 | Redondeo: exacto → 5 → 9,90, hacia arriba |
 | 11 | Subida automática de precio con aviso; nunca baja solo; el panel no permite precios bajo el mínimo |
 | 12 | Precio cobrado nunca menor al costo real; descuentos y por mayor quedan para después |
@@ -585,4 +585,8 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
 | 43 | Producto nuevo: se pueden cargar varios tonos y tamaños a la vez (opcional) y el panel arma una variante por combinación. Sin tono ni tamaño → una sola variante básica. Los nombres de tono son propios de cada producto |
 | 44 | Color de cada variante, sin valor por defecto: vacío (no aplica, por ejemplo un exfoliante), **Sin color** o **Con color**; con color, el tono es obligatorio. La página pública filtra por con/sin color (solo entre las variantes que lo definen), tipo de piel, marca y categoría; el tono y el tamaño exactos se eligen dentro del producto |
 | 45 | Migración del Excel con corte en una fecha, sin historial de ventas; marcas y categorías por migración de datos; capital inicial Vanessa 3.250 Bs y Ericka 8.250 Bs (§9) |
-| 46 | Notificaciones internas del panel: se diseñan antes de la etapa 4 (§10) |
+| 46 | Notificaciones internas del panel: se diseñan más adelante (§10) |
+| 47 | Margen mínimo de la tienda: el mayor entre costo + 20% y costo + 50 Bs, editable en Configuración. Al cambiarlo, los precios que quedan por debajo suben solos con aviso (`price_changes`, motivo `auto_margin`); nunca bajan solos |
+| 48 | El envío de una compra queda dentro del costo real de los productos (§4.2), no como gasto operativo |
+| 49 | Anular una compra pide motivo y comentario; si el proveedor devolvió el dinero, se elige la cuenta (Caja o Banco) a la que entra |
+| 50 | Inventario inicial: compra especial sin proveedor ni pago, cargada desde una hoja de conteo con un script (como los productos); vencimiento y foto de factura opcionales |

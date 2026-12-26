@@ -99,6 +99,13 @@
       "when": 1798240259034,
       "tag": "0013_productos_iniciales",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798244608032,
+      "tag": "0014_margen_tienda",
+      "breakpoints": true
     }
   ]
 }
