@@ -63,6 +63,11 @@ export function listSuppliersWithPurchaseCount(db: Database): Promise<SupplierLi
   );
 }
 
+export async function findSupplierById(db: Database, id: string): Promise<SupplierRow | null> {
+  const rows = await run("findById", () => db.select(columns).from(suppliers).where(eq(suppliers.id, id)).limit(1));
+  return rows[0] ?? null;
+}
+
 export async function insertSupplier(db: Database, values: SupplierValues): Promise<SupplierRow> {
   const rows = await run("insert", () => db.insert(suppliers).values(values).returning(columns));
   return firstOrThrow(rows, "suppliers");
