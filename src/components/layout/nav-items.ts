@@ -37,7 +37,7 @@ export const NAV_GROUPS: readonly (readonly NavItem[])[] = [
   [
     { href: "/productos", label: "Productos", icon: SpaOutlined, available: true },
     { href: "/catalogo", label: "Marcas y categorías", icon: CategoryOutlined, available: true },
-    { href: "/compras", label: "Compras", icon: ShoppingCartOutlined, available: false },
+    { href: "/compras", label: "Compras", icon: ShoppingCartOutlined, available: true },
     { href: "/proveedores", label: "Proveedores", icon: LocalShippingOutlined, available: true },
     { href: "/inventario", label: "Inventario", icon: WarehouseOutlined, available: false },
     { href: "/por-vencer", label: "Por vencer y ofertas", icon: EventBusyOutlined, available: false },
