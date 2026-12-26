@@ -127,6 +127,7 @@ docs/         especificación y decisiones
 - `id, supplier_id, purchase_date, invoice_number, invoice_file_key` (R2 privado)
 - `shipping_cost_bs`
 - `status` (registered | voided), `notes, created_by, created_at`
+- Al anular: `void_reason` (not_arrived | entry_error | other), `void_comment` (obligatorio con "other") y `refund_account_id` (cuenta a la que volvió lo que puso la tienda; decisión 49)
 
 **lots** (cada línea de compra es un lote)
 - `id, purchase_id, variant_id`

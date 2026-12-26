@@ -35,3 +35,30 @@ export function summarizePurchase(shippingCost: Cents, lines: readonly PurchaseL
 export function unpaidAmount(total: Cents, payments: readonly { readonly amount: Cents }[]): Cents {
   return cents(total - payments.reduce((paid, payment) => paid + payment.amount, 0));
 }
+
+/** Un lote de la compra al momento de anularla: cuánto entró y cuánto queda. */
+export interface LotForVoid {
+  readonly received: number;
+  readonly remaining: number;
+}
+
+/**
+ * Una compra solo se puede anular si todas sus unidades siguen en el stock
+ * (§4.1): ninguna se vendió ni salió por otro motivo. Devuelve el motivo por el
+ * que no se puede, o `null` si se puede.
+ */
+export function voidBlockReason(lots: readonly LotForVoid[]): string | null {
+  const used = lots.reduce((total, lot) => total + Math.max(lot.received - lot.remaining, 0), 0);
+  if (used === 0) return null;
+  const units = used === 1 ? "1 unidad ya salió" : `${used} unidades ya salieron`;
+  return `No se puede anular: ${units} del stock (venta u otro movimiento). Anula primero esos movimientos.`;
+}
+
+/** Lo que había puesto la tienda (Caja y Banco); lo de las socias vuelve como aporte anulado (§4.10). */
+export function storePaidAmount(
+  payments: readonly { readonly source: "account" | "partner"; readonly amount: Cents }[],
+): Cents {
+  return cents(
+    payments.filter((payment) => payment.source === "account").reduce((total, payment) => total + payment.amount, 0),
+  );
+}

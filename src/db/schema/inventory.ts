@@ -43,7 +43,11 @@ export const purchases = pgTable(
     shippingCostBs: money("shipping_cost_bs").notNull().default("0"),
     status: purchaseStatusEnum("status").notNull().default("registered"),
     notes: text("notes"),
+    /** Motivo de la anulación: "not_arrived" (el pedido no llegó), "entry_error" (error al registrar) u "other". */
     voidReason: text("void_reason"),
+    voidComment: text("void_comment"),
+    /** Cuenta a la que volvió el dinero que había puesto la tienda (decisión 49). */
+    refundAccountId: uuid("refund_account_id").references(() => moneyAccounts.id),
     voidedAt: timestampTz("voided_at"),
     createdBy: uuid("created_by").references(() => adminUsers.id),
     createdAt: createdAt(),
@@ -52,6 +56,15 @@ export const purchases = pgTable(
     index("purchases_supplier_id_idx").on(table.supplierId),
     check("purchases_shipping_non_negative", sql`${table.shippingCostBs} >= 0`),
     check("purchases_void_consistency", sql`(${table.status} = 'voided') = (${table.voidedAt} IS NOT NULL)`),
+    check(
+      "purchases_void_reason_known",
+      sql`(${table.status} = 'voided' AND ${table.voidReason} IN ('not_arrived', 'entry_error', 'other'))
+       OR (${table.status} = 'registered' AND ${table.voidReason} IS NULL)`,
+    ),
+    check(
+      "purchases_void_other_needs_comment",
+      sql`${table.voidReason} IS DISTINCT FROM 'other' OR btrim(coalesce(${table.voidComment}, '')) <> ''`,
+    ),
   ],
 );
 

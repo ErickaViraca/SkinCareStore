@@ -1,9 +1,9 @@
 import "server-only";
 
 import { type Database, getDb } from "@/db/client";
-import { toDbMoney } from "@/domain/money";
-import { summarizePurchase } from "@/domain/purchase";
-import { type RegisterPurchaseInput } from "@/server/dto/purchases.dto";
+import { parseDbMoney, toDbMoney } from "@/domain/money";
+import { storePaidAmount, summarizePurchase, voidBlockReason } from "@/domain/purchase";
+import { type RegisterPurchaseInput, type VoidPurchaseInput } from "@/server/dto/purchases.dto";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/server/errors/app-error";
 import { createLogger } from "@/server/logger/logger";
 import {
@@ -19,6 +19,8 @@ import {
   listPayers,
   listPurchasableVariants,
   listPurchases,
+  lockPurchaseForVoid,
+  voidPurchaseRecords,
 } from "@/server/repositories/purchases.repository";
 import { findSupplierById } from "@/server/repositories/suppliers.repository";
 
@@ -49,6 +51,11 @@ export async function getPurchaseFormOptions(
 ): Promise<{ readonly variants: PurchasableVariantRow[]; readonly payers: PayerRow[] }> {
   const [variants, payers] = await Promise.all([listPurchasableVariants(db), listPayers(db)]);
   return { variants, payers };
+}
+
+/** Caja y Banco: a dónde puede volver el dinero de una compra anulada. */
+export async function getMoneyAccounts(db: Database = getDb()): Promise<PayerRow[]> {
+  return (await listPayers(db)).filter((payer) => payer.source === "account");
 }
 
 export interface RegisteredPurchase {
@@ -128,4 +135,46 @@ async function assertReferences(db: Database, input: RegisterPurchaseInput): Pro
     if (!ok) fieldErrors[`payments.${index}.payerId`] = "Esa cuenta o socia no existe o está inactiva.";
   });
   if (Object.keys(fieldErrors).length > 0) throw new ValidationError("Revisa los datos marcados.", fieldErrors);
+}
+
+/**
+ * Anula una compra (§4.1, decisión 49): solo si todas sus unidades siguen en
+ * el stock. Saca esas unidades, devuelve a la cuenta elegida (Caja o Banco) lo
+ * que había puesto la tienda y anula los aportes de las socias. Los precios no
+ * bajan solos.
+ */
+export async function voidPurchase(
+  input: VoidPurchaseInput,
+  createdBy: string | null,
+  db: Database = getDb(),
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const purchase = await lockPurchaseForVoid(tx, input.id);
+    if (!purchase) throw new NotFoundError("La compra no existe.");
+    if (purchase.status === "voided") throw new BusinessRuleError("Esta compra ya está anulada.");
+    const blocked = voidBlockReason(purchase.lots);
+    if (blocked) throw new BusinessRuleError(blocked);
+
+    const refund = storePaidAmount(
+      purchase.payments.map((p) => ({ source: p.source, amount: parseDbMoney(p.amountBs) })),
+    );
+    if (refund > 0) await assertRefundAccount(tx, input.refundAccountId);
+    await voidPurchaseRecords(tx, input.id, purchase.lots, {
+      reason: input.reason,
+      comment: input.comment,
+      refundAccountId: refund > 0 ? input.refundAccountId : null,
+      refundBs: toDbMoney(refund),
+      createdBy,
+    });
+    logger.info("Compra anulada", { purchaseId: input.id, reason: input.reason });
+  });
+}
+
+async function assertRefundAccount(db: Database, accountId: string | null): Promise<void> {
+  const accounts = (await listPayers(db)).filter((payer) => payer.source === "account");
+  if (!accounts.some((account) => account.id === accountId)) {
+    throw new ValidationError("Revisa los datos marcados.", {
+      refundAccountId: "Elige a qué cuenta vuelve el dinero.",
+    });
+  }
 }

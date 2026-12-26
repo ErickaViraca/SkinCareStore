@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cents } from "@/domain/money";
-import { lineSubtotal, summarizePurchase, unpaidAmount } from "@/domain/purchase";
+import { lineSubtotal, storePaidAmount, summarizePurchase, unpaidAmount, voidBlockReason } from "@/domain/purchase";
 
 const line = (quantity: number, unitPrice: number, freeQuantity = 0, isGift = false) => ({
   quantity,
@@ -34,5 +34,39 @@ describe("compra: totales y pago", () => {
     expect(unpaidAmount(total, [{ amount: cents(150000) }])).toBe(50000);
     expect(unpaidAmount(total, [{ amount: cents(250000) }])).toBe(-50000);
     expect(unpaidAmount(total, [])).toBe(200000);
+  });
+});
+
+describe("anular una compra", () => {
+  it("se puede si todas las unidades siguen en el stock", () => {
+    expect(
+      voidBlockReason([
+        { received: 11, remaining: 11 },
+        { received: 2, remaining: 2 },
+      ]),
+    ).toBeNull();
+    expect(voidBlockReason([])).toBeNull();
+  });
+
+  it("no se puede si alguna unidad ya salió, y dice cuántas", () => {
+    expect(voidBlockReason([{ received: 11, remaining: 10 }])).toBe(
+      "No se puede anular: 1 unidad ya salió del stock (venta u otro movimiento). Anula primero esos movimientos.",
+    );
+    expect(
+      voidBlockReason([
+        { received: 11, remaining: 9 },
+        { received: 3, remaining: 2 },
+      ]),
+    ).toContain("3 unidades ya salieron");
+  });
+
+  it("lo que puso la tienda es la suma de los pagos desde Caja o Banco", () => {
+    const payments = [
+      { source: "account" as const, amount: cents(150000) },
+      { source: "partner" as const, amount: cents(50000) },
+      { source: "account" as const, amount: cents(1000) },
+    ];
+    expect(storePaidAmount(payments)).toBe(151000);
+    expect(storePaidAmount([])).toBe(0);
   });
 });

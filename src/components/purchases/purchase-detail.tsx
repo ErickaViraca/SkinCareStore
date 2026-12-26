@@ -9,13 +9,18 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
+import MuiLink from "@mui/material/Link";
 import Link from "next/link";
 
 import { variantLabel } from "@/components/products/variants-section";
 import { StatusChip } from "@/components/ui/status-chip";
 import { type Cents, formatBs } from "@/domain/money";
 import { type VariantColor } from "@/domain/variant-color";
+import { type Mutation } from "@/lib/action-state";
 import { formatIsoDate } from "@/lib/dates";
+import { VOID_REASON_LABELS, type VoidReasonCode } from "@/lib/void-reasons";
+
+import { PurchaseActions } from "./void-purchase";
 
 /** Lo que muestra la ficha de una compra (coincide con el DTO del servidor). */
 interface PurchaseDetailItem {
@@ -23,7 +28,12 @@ interface PurchaseDetailItem {
   readonly supplierName: string;
   readonly invoiceNumber: string | null;
   readonly voided: boolean;
-  readonly voidReason: string | null;
+  readonly id: string;
+  readonly voidReason: VoidReasonCode | null;
+  readonly voidComment: string | null;
+  readonly refundAccountName: string | null;
+  readonly storePaidCents: Cents;
+  readonly voidBlockedReason: string | null;
   readonly notes: string | null;
   readonly units: number;
   readonly shippingCents: Cents;
@@ -60,21 +70,30 @@ function raisedMessage(raised: number): string | null {
     : `${raised} precios subieron al nuevo mínimo. Están marcados “precio subido, revisar” en Productos.`;
 }
 
+/** "Compra anulada: El pedido no llegó — comentario. Bs 150,00 volvieron a Caja." */
+function voidedText(purchase: PurchaseDetailItem): string {
+  const reason = purchase.voidReason ? `: ${VOID_REASON_LABELS[purchase.voidReason]}` : "";
+  const comment = purchase.voidComment ? ` — ${purchase.voidComment}` : "";
+  const refund = purchase.refundAccountName
+    ? ` ${formatBs(purchase.storePaidCents)} volvieron a ${purchase.refundAccountName}.`
+    : "";
+  return `Compra anulada${reason}${comment}.${refund}`;
+}
+
 /** Ficha de una compra: datos, lotes con su costo real y cómo se pagó (§3.3). */
-export function PurchaseDetail({
-  purchase,
-  raised,
-}: {
+interface PurchaseDetailProps {
   readonly purchase: PurchaseDetailItem;
   readonly raised: number;
-}): React.JSX.Element {
-  const notice = raisedMessage(raised);
+  readonly accounts: readonly { readonly id: string; readonly name: string }[];
+  readonly voidAction: Mutation;
+}
+
+export function PurchaseDetail({ purchase, raised, accounts, voidAction }: PurchaseDetailProps): React.JSX.Element {
+  const notice = purchase.voided ? null : raisedMessage(raised);
   return (
     <Stack spacing={2.5}>
       {notice && <Alert severity="info">{notice}</Alert>}
-      {purchase.voided && (
-        <Alert severity="warning">Compra anulada{purchase.voidReason ? `: ${purchase.voidReason}` : "."}</Alert>
-      )}
+      {purchase.voided && <Alert severity="warning">{voidedText(purchase)}</Alert>}
       <Card>
         <CardContent sx={{ p: { xs: 2, md: 3 } }}>
           <Grid container spacing={2}>
@@ -90,6 +109,16 @@ export function PurchaseDetail({
       </Card>
       <LotsTable lots={purchase.lots} />
       <PaymentsCard payments={purchase.payments} />
+      {!purchase.voided && (
+        <PurchaseActions
+          purchaseId={purchase.id}
+          units={purchase.units}
+          storePaidCents={purchase.storePaidCents}
+          accounts={accounts}
+          voidAction={voidAction}
+          blockedReason={purchase.voidBlockedReason}
+        />
+      )}
     </Stack>
   );
 }
@@ -133,7 +162,14 @@ function LotsTable({ lots }: { readonly lots: PurchaseDetailItem["lots"] }): Rea
                 <Typography variant="overline" component="div" sx={{ lineHeight: 1.4 }}>
                   {lot.brandName}
                 </Typography>
-                <Link href={`/productos/${lot.productId}`}>{lot.productName}</Link>
+                <MuiLink
+                  component={Link}
+                  href={`/productos/${lot.productId}`}
+                  color="text.primary"
+                  sx={{ fontWeight: 500 }}
+                >
+                  {lot.productName}
+                </MuiLink>
                 <Typography variant="body2" color="text.secondary">
                   {variantLabel(lot)} · {lot.sku}
                   {lot.lotCode ? ` · Lote ${lot.lotCode}` : ""}

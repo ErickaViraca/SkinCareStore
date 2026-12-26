@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { registerPurchaseSchema } from "@/server/dto/purchases.dto";
+import { registerPurchaseSchema, voidPurchaseSchema } from "@/server/dto/purchases.dto";
 
 const VARIANT = "6f1c1f9e-8d43-4a43-9b0e-1d2b3c4d5e6f";
 const SUPPLIER = "7f1c1f9e-8d43-4a43-9b0e-1d2b3c4d5e6f";
@@ -31,7 +31,9 @@ const valid = {
 };
 
 function errors(input: unknown): Record<string, string> {
-  const result = registerPurchaseSchema.safeParse(input);
+  const schema =
+    typeof input === "object" && input !== null && "reason" in input ? voidPurchaseSchema : registerPurchaseSchema;
+  const result = schema.safeParse(input);
   if (result.success) return {};
   return Object.fromEntries(result.error.issues.map((issue) => [issue.path.join("."), issue.message]));
 }
@@ -96,5 +98,24 @@ describe("DTO para registrar una compra", () => {
     expect(errors({ ...valid, lines })).toMatchObject({
       "lines.0.freeQuantity": "Un regalo de otro producto no lleva regalos propios.",
     });
+  });
+});
+
+describe("DTO para anular una compra", () => {
+  it("acepta un motivo conocido; comentario y cuenta vacíos quedan en null", () => {
+    expect(voidPurchaseSchema.parse({ id: VARIANT, reason: "not_arrived", comment: " ", refundAccountId: "" })).toEqual(
+      {
+        id: VARIANT,
+        reason: "not_arrived",
+        comment: null,
+        refundAccountId: null,
+      },
+    );
+  });
+
+  it("pide el motivo, y un comentario si es «Otro»", () => {
+    expect(errors({ id: VARIANT, reason: "" })).toMatchObject({ reason: "Elige el motivo." });
+    expect(errors({ id: VARIANT, reason: "other", comment: "" })).toEqual({ comment: "Cuenta qué pasó." });
+    expect(errors({ id: VARIANT, reason: "other", comment: "Se cargó dos veces", refundAccountId: BANCO })).toEqual({});
   });
 });
