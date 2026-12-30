@@ -3,7 +3,7 @@ import { boolean, check, date, index, integer, pgTable, text, unique, uniqueInde
 
 import { productVariants } from "./catalog";
 import { createdAt, id, money, timestampTz, updatedAt } from "./columns";
-import { inventoryCountStatusEnum, paymentSourceEnum, purchaseStatusEnum } from "./enums";
+import { inventoryCountStatusEnum, paymentSourceEnum, purchaseKindEnum, purchaseStatusEnum } from "./enums";
 import { moneyAccounts, partners } from "./money";
 import { adminUsers } from "./settings";
 
@@ -34,9 +34,9 @@ export const purchases = pgTable(
   "purchases",
   {
     id: id(),
-    supplierId: uuid("supplier_id")
-      .notNull()
-      .references(() => suppliers.id),
+    kind: purchaseKindEnum("kind").notNull().default("purchase"),
+    /** Vacío solo en el inventario inicial. */
+    supplierId: uuid("supplier_id").references(() => suppliers.id),
     purchaseDate: date("purchase_date").notNull(),
     invoiceNumber: text("invoice_number"),
     invoiceFileKey: text("invoice_file_key"),
@@ -54,6 +54,11 @@ export const purchases = pgTable(
   },
   (table) => [
     index("purchases_supplier_id_idx").on(table.supplierId),
+    check("purchases_supplier_matches_kind", sql`(${table.kind} = 'initial') = (${table.supplierId} IS NULL)`),
+    // Hay un solo inventario inicial vigente.
+    uniqueIndex("purchases_one_initial")
+      .on(table.kind)
+      .where(sql`${table.kind} = 'initial' AND ${table.status} = 'registered'`),
     check("purchases_shipping_non_negative", sql`${table.shippingCostBs} >= 0`),
     check("purchases_void_consistency", sql`(${table.status} = 'voided') = (${table.voidedAt} IS NOT NULL)`),
     check(

@@ -124,7 +124,8 @@ docs/         especificación y decisiones
 **suppliers** — `id, name, city, contact_name, phone, notes, active`
 
 **purchases**
-- `id, supplier_id, purchase_date, invoice_number, invoice_file_key` (R2 privado)
+- `id, kind` (purchase | initial), `supplier_id` (vacío solo en el inventario inicial), `purchase_date, invoice_number, invoice_file_key` (R2 privado)
+- Hay un solo inventario inicial vigente; no tiene pagos (decisión 50)
 - `shipping_cost_bs`
 - `status` (registered | voided), `notes, created_by, created_at`
 - Al anular: `void_reason` (not_arrived | entry_error | other), `void_comment` (obligatorio con "other") y `refund_account_id` (cuenta a la que volvió lo que puso la tienda; decisión 49)
@@ -518,7 +519,11 @@ Las credenciales de producción nunca están disponibles en los tests ni en GitH
   - La utilidad de antes del corte ya está en el stock, la caja y el banco: queda dentro del capital inicial, no se registra como ganancia ni se reparte.
   - **Marcas y categorías:** migración de datos `0011_catalogo_inicial` (17 marcas; 6 categorías y 5 subcategorías). Si ya existen, no se duplican.
   - **Productos y variantes:** migración de datos `0013_productos_iniciales`, generada con `npm run import:productos` desde `scripts/data/productos-iniciales.json` (la hoja "REVISIÓN PRODUCTOS"). Entran sin publicar, con precio de venta, color, tono, tamaño y tipo de piel. Reglas acordadas: la duda "¿Tiene color?" queda **Sin color**; "Con color" sin tono queda **Tono medio**; una fila sin precio no se carga (se agrega desde el panel). Un producto que ya existe no se toca.
-  - **Stock inicial:** compra "Inventario inicial" con un lote por variante y el costo de la última compra (etapa 4).
+  - **Stock inicial:** compra "Inventario inicial" (sin proveedor ni pago) con un lote por variante contada, desde la hoja "INVENTARIO INICIAL" de la copia del Excel. La hoja trae el código, la marca, el producto, la variante y el costo de referencia (si había un rango, el mayor); se completan la **cantidad**, el costo que falte y, si se quiere, el vencimiento y el lote.
+    1. Se exporta la hoja a `scripts/data/inventario-inicial.json`.
+    2. `npx drizzle-kit generate --custom --name inventario_inicial_datos` crea la migración vacía.
+    3. `npm run import:inventario -- AAAA-MM-DD` (fecha del conteo) revisa cada fila y escribe el SQL. Si una fila tiene un error (cantidad que no es entera, costo que falta, fecha mal escrita, código que no existe), lo muestra y no escribe nada.
+    4. Las filas sin cantidad no se cargan (stock 0). Los precios que quedan por debajo del mínimo suben solos, como al registrar una compra.
   - **Saldos iniciales** de Caja y Banco el día del corte (etapa 5).
   - Todo se prueba primero en el ambiente de pruebas (`develop`) y llega a producción con el PR `develop` → `main`.
 

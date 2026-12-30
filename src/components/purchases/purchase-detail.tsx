@@ -108,7 +108,7 @@ export function PurchaseDetail({ purchase, raised, accounts, voidAction }: Purch
         </CardContent>
       </Card>
       <LotsTable lots={purchase.lots} />
-      <PaymentsCard payments={purchase.payments} />
+      {purchase.payments.length > 0 && <PaymentsCard payments={purchase.payments} />}
       {!purchase.voided && (
         <PurchaseActions
           purchaseId={purchase.id}

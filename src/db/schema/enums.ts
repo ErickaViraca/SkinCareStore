@@ -10,6 +10,9 @@ import { pgEnum } from "drizzle-orm/pg-core";
 export const marginModeEnum = pgEnum("margin_mode", ["pct", "fixed", "max"]);
 
 /** Estado de una compra: registrada o anulada. */
+/** Tipo de compra: una compra normal o el inventario inicial (decisión 50), que no tiene proveedor ni pago. */
+export const purchaseKindEnum = pgEnum("purchase_kind", ["purchase", "initial"]);
+
 export const purchaseStatusEnum = pgEnum("purchase_status", ["registered", "voided"]);
 
 /** Origen del dinero de una compra: cuenta de la tienda o socia (§4.10). */

@@ -120,6 +120,13 @@
       "when": 1798290928057,
       "tag": "0016_anular_compras",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798589972083,
+      "tag": "0017_inventario_inicial",
+      "breakpoints": true
     }
   ]
 }
