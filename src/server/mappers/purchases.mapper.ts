@@ -18,11 +18,14 @@ import { type SupplierListRow } from "@/server/repositories/suppliers.repository
 
 /** Filas de la base → lo que necesitan las pantallas de compras (montos en centavos). */
 
+/** El inventario inicial no tiene proveedor (decisión 50): se muestra con este nombre. */
+const INITIAL_INVENTORY_NAME = "Inventario inicial";
+
 export function toPurchaseListItemDto(row: PurchaseListRow): PurchaseListItemDto {
   return {
     id: row.id,
     purchaseDate: row.purchaseDate,
-    supplierName: row.supplierName,
+    supplierName: row.supplierName ?? INITIAL_INVENTORY_NAME,
     invoiceNumber: row.invoiceNumber,
     voided: row.status === "voided",
     units: row.units,

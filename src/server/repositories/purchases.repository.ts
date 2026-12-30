@@ -196,7 +196,8 @@ export function listPurchasableVariants(db: Database, ids?: readonly string[]): 
 export interface PurchaseListRow {
   readonly id: string;
   readonly purchaseDate: string;
-  readonly supplierName: string;
+  /** `null` en el inventario inicial, que no tiene proveedor. */
+  readonly supplierName: string | null;
   readonly invoiceNumber: string | null;
   readonly status: "registered" | "voided";
   readonly units: number;
@@ -221,7 +222,7 @@ export function listPurchases(db: Database): Promise<PurchaseListRow[]> {
         totalBs: purchaseTotal,
       })
       .from(purchases)
-      .innerJoin(suppliers, eq(suppliers.id, purchases.supplierId))
+      .leftJoin(suppliers, eq(suppliers.id, purchases.supplierId))
       .leftJoin(lots, eq(lots.purchaseId, purchases.id))
       .groupBy(purchases.id, suppliers.name)
       .orderBy(desc(purchases.purchaseDate), desc(purchases.createdAt)),
@@ -229,7 +230,7 @@ export function listPurchases(db: Database): Promise<PurchaseListRow[]> {
 }
 
 interface PurchaseDetailRow extends PurchaseListRow {
-  readonly supplierId: string;
+  readonly supplierId: string | null;
   readonly shippingCostBs: string;
   readonly notes: string | null;
   readonly voidReason: string | null;
@@ -324,7 +325,7 @@ export async function findPurchaseDetail(db: Database, id: string): Promise<Purc
         createdAt: purchases.createdAt,
       })
       .from(purchases)
-      .innerJoin(suppliers, eq(suppliers.id, purchases.supplierId))
+      .leftJoin(suppliers, eq(suppliers.id, purchases.supplierId))
       .leftJoin(lots, eq(lots.purchaseId, purchases.id))
       .leftJoin(moneyAccounts, eq(moneyAccounts.id, purchases.refundAccountId))
       .where(eq(purchases.id, id))
