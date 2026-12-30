@@ -44,7 +44,9 @@ Bocetos **aprobados**. Sus fuentes HTML están en `docs/ui/fuente/` por si hay q
 - **Variantes:** tono o tamaño, precio de venta, precio mínimo, stock vendible, próximo vencimiento y estado. En el celular, como tarjetas.
 - Panel lateral de la variante elegida:
   - **Precio:** costo promedio, margen, precio mínimo y precio de venta, con el aviso "El precio no puede ser menor a…";
-  - **Lotes:** con vencimiento, costo y unidades en oferta.
+  - **Lotes:** de qué compra vino (o "Inventario inicial"), vencimiento, costo y cuántas unidades quedan de las que entraron; primero los que vencen antes; los vacíos, con "Ver anteriores";
+  - **Historial:** pestañas "Movimientos" (entradas y salidas de stock) y "Precios" (de cuánto a cuánto, a mano o solo).
+  - Al abrir la ficha se elige la primera variante; tocar otra fila cambia el panel. En la computadora el panel queda a la vista al bajar; en el celular va debajo de las variantes.
 
 ---
 

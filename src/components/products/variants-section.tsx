@@ -48,6 +48,11 @@ export interface VariantActions {
 
 interface VariantsSectionProps {
   readonly productId: string;
+  /** Variante cuyo precio, lotes e historial se muestran al lado. */
+  readonly selectedId: string | null;
+  readonly onSelect: (variantId: string) => void;
+  /** Próximo vencimiento de cada variante (por id), o `null`. */
+  readonly expiries: Readonly<Record<string, string | null>>;
   readonly productArchived: boolean;
   readonly variants: readonly VariantItem[];
   readonly actions: VariantActions;
@@ -89,6 +94,9 @@ export function VariantsSection(props: VariantsSectionProps): React.JSX.Element 
 
         <VariantsTable
           variants={props.variants}
+          selectedId={props.selectedId}
+          onSelect={props.onSelect}
+          expiries={props.expiries}
           onEdit={(variant) => setEditor({ mode: "edit", variant })}
           onArchive={setArchiving}
           onRestore={restore}
@@ -141,7 +149,7 @@ function VariantsHeader({
       <Box>
         <Typography variant="h2">Variantes</Typography>
         <Typography color="text.secondary" variant="body2">
-          El costo y el precio mínimo aparecen cuando se registren compras.
+          Toca una variante para ver su precio, sus lotes y su historial.
         </Typography>
       </Box>
       {canAdd && (
@@ -188,6 +196,9 @@ function VariantEditorDialog({
 
 interface VariantsTableProps {
   readonly variants: readonly VariantItem[];
+  readonly selectedId: string | null;
+  readonly onSelect: (variantId: string) => void;
+  readonly expiries: Readonly<Record<string, string | null>>;
   readonly onEdit: (variant: VariantItem) => void;
   readonly onArchive: (variant: VariantItem) => void;
   readonly onRestore: (variant: VariantItem) => void;
@@ -197,59 +208,104 @@ interface VariantsTableProps {
 function VariantsTable(props: VariantsTableProps): React.JSX.Element {
   return (
     <>
-      <Table sx={{ display: { xs: "none", md: "table" } }}>
-        <TableHead>
-          <TableRow>
-            <TableCell>Tono / tamaño</TableCell>
-            <TableCell>Código</TableCell>
-            <TableCell align="right">Precio</TableCell>
-            <TableCell align="right">Precio mínimo</TableCell>
-            <TableCell align="right">Stock</TableCell>
-            <TableCell align="right">Acciones</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {props.variants.map((variant) => (
-            <TableRow key={variant.id} sx={{ opacity: variant.archived ? 0.6 : 1 }}>
-              <TableCell>
-                <VariantName variant={variant} />
-              </TableCell>
-              <TableCell sx={{ fontFamily: "monospace" }}>{variant.sku}</TableCell>
-              <TableCell align="right" sx={NUMBER}>
-                {money(variant.salePriceCents)}
-              </TableCell>
-              <TableCell align="right" sx={{ ...NUMBER, color: "text.secondary" }}>
-                {variant.minimumPriceCents === null ? "Sin compras" : money(variant.minimumPriceCents)}
-              </TableCell>
-              <TableCell align="right">{variant.sellable}</TableCell>
-              <TableCell align="right">
-                <VariantRowActions variant={variant} {...props} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <Stack spacing={1.5} useFlexGap sx={{ display: { md: "none" } }}>
-        {props.variants.map((variant) => (
-          <Box key={variant.id} sx={{ ...CARD, opacity: variant.archived ? 0.6 : 1 }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <VariantName variant={variant} />
-              <Typography variant="body2" color="text.secondary" sx={{ fontFamily: "monospace" }}>
-                {variant.sku}
-              </Typography>
-              <Typography variant="body2">
-                {money(variant.salePriceCents)} · Stock {variant.sellable}
-              </Typography>
-            </Box>
-            <VariantRowActions variant={variant} {...props} />
-          </Box>
-        ))}
-      </Stack>
+      <VariantsDesktopTable {...props} />
+      <VariantsMobileList {...props} />
     </>
   );
 }
 
-const NUMBER = { fontVariantNumeric: "tabular-nums" } as const;
+function VariantsDesktopTable(props: VariantsTableProps): React.JSX.Element {
+  return (
+    <Table sx={{ display: { xs: "none", md: "table" } }}>
+      <TableHead>
+        <TableRow>
+          <TableCell>Tono / tamaño</TableCell>
+          <TableCell align="right">Precio</TableCell>
+          <TableCell align="right">Precio mínimo</TableCell>
+          <TableCell align="right">Stock</TableCell>
+          <TableCell>Próx. vence</TableCell>
+          <TableCell align="right">Costo prom.</TableCell>
+          <TableCell align="right">Acciones</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {props.variants.map((variant) => (
+          <TableRow
+            key={variant.id}
+            hover
+            selected={variant.id === props.selectedId}
+            onClick={() => props.onSelect(variant.id)}
+            sx={{ cursor: "pointer", opacity: variant.archived ? 0.6 : 1, ...SELECTED_ROW }}
+          >
+            <TableCell>
+              <VariantName variant={variant} />
+              <Typography variant="body2" color="text.secondary" sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
+                {variant.sku}
+              </Typography>
+            </TableCell>
+            <TableCell align="right" sx={NUMBER}>
+              {money(variant.salePriceCents)}
+            </TableCell>
+            <TableCell align="right" sx={{ ...NUMBER, color: "text.secondary" }}>
+              {variant.minimumPriceCents === null ? "Sin compras" : money(variant.minimumPriceCents)}
+            </TableCell>
+            <TableCell align="right">{variant.sellable}</TableCell>
+            <TableCell sx={NUMBER}>{expiryText(props.expiries[variant.id])}</TableCell>
+            <TableCell align="right" sx={{ ...NUMBER, color: "text.secondary" }}>
+              {money(variant.averageCostCents)}
+            </TableCell>
+            <TableCell align="right">
+              <VariantRowActions variant={variant} {...props} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function VariantsMobileList(props: VariantsTableProps): React.JSX.Element {
+  return (
+    <Stack spacing={1.5} useFlexGap sx={{ display: { md: "none" } }}>
+      {props.variants.map((variant) => (
+        <Box
+          key={variant.id}
+          onClick={() => props.onSelect(variant.id)}
+          sx={{
+            ...CARD,
+            cursor: "pointer",
+            opacity: variant.archived ? 0.6 : 1,
+            ...(variant.id === props.selectedId && { borderColor: "primary.main", borderWidth: 2 }),
+          }}
+        >
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <VariantName variant={variant} />
+            <Typography variant="body2" color="text.secondary" sx={{ fontFamily: "monospace" }}>
+              {variant.sku}
+            </Typography>
+            <Typography variant="body2">
+              {money(variant.salePriceCents)} · Stock {variant.sellable}
+            </Typography>
+          </Box>
+          <VariantRowActions variant={variant} {...props} />
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
+const NUMBER = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } as const;
+/** Fila elegida: fondo suave y una barra del color principal a la izquierda, como en el boceto. */
+const SELECTED_ROW = {
+  "&.Mui-selected td:first-of-type": {
+    boxShadow: (theme: { palette: { primary: { main: string } } }) => `inset 4px 0 ${theme.palette.primary.main}`,
+  },
+} as const;
+
+/** "2027-10-31" → "10/2027"; sin vencimiento → "—". */
+function expiryText(date: string | null | undefined): string {
+  return date ? `${date.slice(5, 7)}/${date.slice(0, 4)}` : "—";
+}
 const CARD = {
   border: 1,
   borderColor: "divider",
@@ -275,7 +331,9 @@ function VariantRowActions({
   onEdit,
   onArchive,
   onRestore,
-}: Omit<VariantsTableProps, "variants"> & { readonly variant: VariantItem }): React.JSX.Element {
+}: Pick<VariantsTableProps, "onEdit" | "onArchive" | "onRestore"> & {
+  readonly variant: VariantItem;
+}): React.JSX.Element {
   const label = variantLabel(variant);
   return (
     <Box sx={{ display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>

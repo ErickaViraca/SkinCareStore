@@ -19,7 +19,12 @@ import {
   preparePhotoUploadAction,
   registerPhotoAction,
 } from "@/server/controllers/photos.actions";
-import { loadPhotosEnabled, loadProductDetail, loadProductFormOptions } from "@/server/controllers/products.controller";
+import {
+  loadPhotosEnabled,
+  loadProductDetail,
+  loadProductFormOptions,
+  loadProductHistory,
+} from "@/server/controllers/products.controller";
 
 export const metadata = { title: "Producto · Soleil" };
 
@@ -37,10 +42,11 @@ async function ProductSection({
   readonly params: PageProps<"/productos/[id]">["params"];
 }): Promise<React.JSX.Element> {
   const { id } = await params;
-  const [product, options, photosEnabled] = await Promise.all([
+  const [product, options, photosEnabled, history] = await Promise.all([
     loadProductDetail(id),
     loadProductFormOptions(),
     loadPhotosEnabled(),
+    loadProductHistory(id),
   ]);
   const brandName = options.brands.find((brand) => brand.id === product.brandId)?.label;
   return (
@@ -52,6 +58,7 @@ async function ProductSection({
         categories={withCurrent(options.categories, product.categoryId, "Categoría archivada")}
         productActions={{ update: updateProductAction, archive: archiveProductAction, restore: restoreProductAction }}
         photosEnabled={photosEnabled}
+        history={history}
         photoActions={{
           prepare: preparePhotoUploadAction,
           register: registerPhotoAction,
